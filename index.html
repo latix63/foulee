@@ -106,6 +106,14 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
 .leaflet-container{background:var(--panel2);font:12px Outfit,sans-serif}
 .leaflet-control-attribution{background:rgba(255,255,255,.75)!important;color:#9a6f84!important}.leaflet-control-attribution a{color:#9a6f84!important}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-3px;margin-right:6px}
+.hrlive{display:none;align-items:center;gap:14px;background:var(--panel);border-radius:20px;padding:10px 16px;margin:10px 0;box-shadow:var(--shadow)}
+.hrlive.on{display:flex}
+.hrlive .num{font-size:40px;font-weight:400}
+.heart{width:30px;height:30px;flex:none;fill:var(--acc)}
+.zbar{display:flex;gap:3px;margin-top:6px}.zbar i{flex:1;height:6px;border-radius:3px;background:var(--soft)}
+.zrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.zrow .track{height:10px}.zrow .bar{height:10px}
+@media(prefers-reduced-motion:no-preference){.beat{animation:b 1s infinite}@keyframes b{15%{transform:scale(1.15)}30%{transform:scale(1)}}}
 @media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.6s infinite}@keyframes p{50%{opacity:.5}}.spin{animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}}
 @media(prefers-reduced-motion:reduce){#ringFg{transition:none}}
 </style>
@@ -135,6 +143,7 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
     </div>
     <div class="card flex" id="routeCard" style="display:none"><div><div class="lab">Parcours guidé</div><div id="routeName" style="font-weight:600"></div></div><button class="small" id="bRouteX">Retirer</button></div>
     <div class="card flex" id="weather" style="display:none"></div>
+    <div class="card"><div class="card flex" style="box-shadow:none;padding:0;margin:0"><div><div class="lab">Cardio</div><div id="hrState">Non connecté</div></div><button class="small acc" id="bHr">Connecter</button></div><div class="lab" id="hrHelp" style="margin-top:8px;display:none"></div></div>
   </div>
   <div class="banner" id="phase"></div>
   <div class="guide" id="guide"><div class="arrow" id="gArrow"></div><div><div id="gText" style="font-weight:600"></div><div class="lab" id="gSub"></div></div></div>
@@ -142,6 +151,8 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
     <circle cx="100" cy="100" r="90" fill="none" stroke="var(--soft)" stroke-width="12"/><circle id="ringFg" cx="100" cy="100" r="90" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="565.5"/></svg>
     <div class="in"><div class="lab">Durée</div><div class="big num" id="tTime">0:00</div><div class="lab" id="ringLab"></div></div></div>
   <div class="status" id="status">Prête ? Appuie sur Démarrer.</div>
+  <div class="hrlive" id="hrLive"><svg class="heart beat" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.9 1.2 5.4 3.1 1.5-1.9 3.3-3.1 5.4-3.1 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>
+    <div><span class="num" id="hrBpm">–</span> <span class="lab">bpm</span></div><div style="flex:1"><div id="hrZone" style="font-weight:500"></div><div class="zbar" id="hrZbar"><i></i><i></i><i></i><i></i><i></i></div></div></div>
   <div class="grid">
     <div class="cell"><div class="num" id="tDist">0,00</div><div class="lab">km</div></div>
     <div class="cell"><div class="num" id="tPace">–</div><div class="lab">allure /km</div></div>
@@ -206,6 +217,7 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
   <div class="lab" id="dLegend"></div>
   <h2>Allure</h2><div class="fig"><svg id="dPace"></svg></div>
   <h2>Altitude</h2><div class="fig"><svg id="dElev"></svg></div>
+  <div id="dHrBox"><h2>Fréquence cardiaque</h2><div class="lab" id="dHrSum"></div><div class="fig"><svg id="dHr"></svg></div><div id="dZones"></div></div>
   <h2>Temps au kilomètre</h2>
   <table id="dSplits"></table>
   <div id="dLapsBox"><h2>Tours</h2><table id="dLaps"></table></div>
@@ -244,6 +256,9 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
   <div class="row"><label for="sAuto">Pause automatique</label><input type="checkbox" id="sAuto"></div>
   <div class="row"><label for="sTarget">Allure cible (min/km)</label><input id="sTarget" placeholder="5:30" inputmode="text"></div>
   <div class="row"><label for="sWeek">Objectif hebdo (km)</label><input id="sWeek" type="number" inputmode="decimal"></div>
+  <div class="row"><label for="sHrMax">Fréquence cardiaque max (bpm)</label><input id="sHrMax" type="number" inputmode="numeric"></div>
+  <div class="row"><label for="sHrAlert">Alerte cardio au-delà de</label><select id="sHrAlert"><option value="0">Jamais</option><option value="2">Zone 2</option><option value="3">Zone 3</option><option value="4">Zone 4</option></select></div>
+  <div class="row"><label for="sHrSay">Annoncer le cardio</label><input type="checkbox" id="sHrSay"></div>
   <div class="row"><label for="sWeight">Poids (kg)</label><input id="sWeight" type="number" inputmode="decimal"></div>
   <div class="row"><label for="sCount">Compte à rebours (s)</label><input id="sCount" type="number" inputmode="numeric"></div>
   <div class="row"><label for="sSim">Mode démo (GPS simulé)</label><input type="checkbox" id="sSim"></div>
@@ -273,7 +288,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const KEY='foulee.runs',SKEY='foulee.settings',RKEY='foulee.routes',LKEY='foulee.live';
 let runs=load(KEY,[]),routes=load(RKEY,[]);
-const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false},load(SKEY,{}));
+const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:190,hrAlert:0,hrSay:true},load(SKEY,{}));
 const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
 const fmtP=spk=>(!spk||!isFinite(spk)||spk>1800||spk<90)?'–':fmtT(spk);
 const fmtK=m=>(m/1000).toFixed(2).replace('.',',');
@@ -477,6 +492,7 @@ function milestones(){
   if(R.dist>=R.nextAnn+step){R.nextAnn=Math.floor(R.dist/step)*step;const avg=R.moving/(R.dist/1000);
     let msg=`${kmWords(R.nextAnn)}. Temps ${timeWords(R.moving)}. Allure moyenne ${paceWords(avg)}.`;
     if(km&&R.splits.length===km&&step>=1000)msg+=` Dernier kilomètre en ${paceWords(R.splits[km-1])}.`;
+    if(S.hrSay&&HR.bpm&&Date.now()-HR.last<10000)msg+=` Cardio ${HR.bpm}.`;
     if(R.route)msg+=` Il reste ${kmWords(Math.max(0,R.route.total-R.route.at))}.`;
     say(msg);buzz([200,100,200])}
   const tgt=R.goal&&R.goal.type==='pace'?R.goal.pace:parseP(S.target),cp=curPace();
@@ -515,6 +531,32 @@ function tickIntervals(){const I=R.iv;if(!I)return;let acc=0;for(let k=0;k<I.ph.
   const left=acc-R.moving,b=$('phase');b.className='banner on'+(p.e?'':' w');b.textContent=`${p.n} · ${fmtT(left)}`;if(left<=3.6&&left>0&&Math.floor(left)!==I.bp){I.bp=Math.floor(left);beep()}return}}
   if(I.i!==99){I.i=99;say('Séance terminée, bravo !')}$('phase').textContent='Séance terminée'}
 
+/* ---- cardio Bluetooth (Apple Watch via app de diffusion, ceinture, montre de sport) ---- */
+const ZONES=[{n:'Zone 1 · Récupération',c:'#b9a6ff'},{n:'Zone 2 · Endurance',c:'#7d8cff'},{n:'Zone 3 · Tempo',c:'#ffb35c'},{n:'Zone 4 · Seuil',c:'#ff7a59'},{n:'Zone 5 · Max',c:'#ff1f5a'}];
+const zoneOf=b=>{const f=b/(S.hrmax||190);return f<.6?0:f<.7?1:f<.8?2:f<.9?3:4};
+const HR={dev:null,bpm:0,last:0,tries:0,sim:null};
+function onBpm(bpm){if(!(bpm>=30&&bpm<=240))return;const now=Date.now();HR.bpm=bpm;HR.last=now;
+  if(R.state==='running'){const dt=R.lastHrT?Math.min(5,(now-R.lastHrT)/1000):0;R.hrZ[zoneOf(bpm)]+=dt;R.lastHrT=now;
+    if(!R.hr.length||R.moving-R.hr[R.hr.length-1][0]>=2)R.hr.push([Math.round(R.moving),bpm]);
+    const z=zoneOf(bpm)+1;if(S.hrAlert&&z>S.hrAlert&&now-R.lastHrWarn>60000){R.lastHrWarn=now;say(`Cardio ${bpm}, tu es en zone ${z}. Ralentis un peu.`);buzz([400,150,400])}}
+  else if(R.state!=='idle')R.lastHrT=now;
+  renderHR()}
+function renderHR(){const fresh=HR.bpm&&Date.now()-HR.last<10000;$('hrLive').classList.toggle('on',!!HR.dev||!!HR.sim);
+  if(!HR.dev&&!HR.sim)return;$('hrBpm').textContent=fresh?HR.bpm:'–';const z=fresh?zoneOf(HR.bpm):-1;
+  $('hrZone').textContent=fresh?ZONES[z].n:'Signal cardio perdu…';$('hrZone').style.color=fresh?ZONES[z].c:'';
+  [...$('hrZbar').children].forEach((el,i)=>el.style.background=i<=z?ZONES[i].c:'')}
+function hrStatus(t,help){$('hrState').textContent=t;$('hrHelp').style.display=help?'block':'none';if(help)$('hrHelp').textContent=help}
+function parseHR(e){const v=e.target.value,f=v.getUint8(0);onBpm(f&1?v.getUint16(1,true):v.getUint8(1))}
+async function attachHR(){const srv=await HR.dev.gatt.connect(),svc=await srv.getPrimaryService('heart_rate'),ch=await svc.getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged',parseHR);await ch.startNotifications();HR.tries=0;hrStatus(`Connecté : ${HR.dev.name||'capteur cardio'}`);$('bHr').textContent='Déconnecter';renderHR()}
+async function onHrLost(){if(!HR.dev)return;if(HR.tries>=5){hrStatus('Cardio déconnecté','Relance la diffusion sur la montre puis touche Connecter.');$('bHr').textContent='Connecter';renderHR();return}
+  HR.tries++;hrStatus(`Reconnexion… (${HR.tries}/5)`);if(R.state!=='idle'&&HR.tries===1)say('Cardio déconnecté, reconnexion');setTimeout(()=>attachHR().catch(onHrLost),2000*HR.tries)}
+$('bHr').onclick=async()=>{
+  if(HR.dev||HR.sim){const d=HR.dev;HR.dev=null;clearInterval(HR.sim);HR.sim=null;try{d&&d.gatt.disconnect()}catch(e){}HR.bpm=0;hrStatus('Non connecté');$('bHr').textContent='Connecter';renderHR();return}
+  if(S.sim){HR.sim=setInterval(()=>onBpm(Math.round(118+R.moving%600/12+Math.random()*4)),1000);hrStatus('Connecté : cardio simulé (mode démo)');$('bHr').textContent='Déconnecter';return}
+  if(!navigator.bluetooth)return hrStatus('Non disponible dans Safari',"Safari ne gère pas le Bluetooth. Ouvre Foulée dans l'app Bluefy (App Store) avec la même adresse. Sur l'Apple Watch, lance une app qui diffuse le cardio en Bluetooth, puis touche Connecter.");
+  try{hrStatus('Recherche du capteur…');HR.dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});HR.dev.addEventListener('gattserverdisconnected',onHrLost);await attachHR()}
+  catch(e){HR.dev=null;hrStatus('Non connecté',e.name==='NotFoundError'?"Aucun capteur choisi. Vérifie que la diffusion du cardio est lancée sur la montre.":"Connexion impossible : relance la diffusion sur la montre et réessaie.")}};
 /* ---- anneau d'activité ---- */
 function ring(){let f=0,l='';const wk=runs.filter(r=>r.start>=weekStart(Date.now())).reduce((a,r)=>a+r.dist,0)+(R.state!=='idle'?R.dist||0:0);
   if(R.state!=='idle'&&R.goal){const g=R.goal;f=g.type==='time'?R.moving/60/g.val:R.dist/1000/g.val;l='objectif '+Math.round(Math.min(1,f)*100)+' %'}
@@ -534,7 +576,7 @@ function tick(){const now=Date.now();if(R.state==='running')R.moving+=(now-R.las
     if(g.type!=='time'&&R.dist>200&&f<1){const eta=R.moving+(g.val*1000-R.dist)/1000*(R.moving/(R.dist/1000));txt+=` · arrivée estimée ${fmtT(eta)}`}
     $('goalTxt').textContent=txt;
     if(f>=1&&!R.goalDone){R.goalDone=true;say('Bravo, objectif atteint !');buzz([300,100,300,100,300])}else if(!R.goalDone&&f>=.5&&!R.half){R.half=true;say('Mi-parcours, continue !')}}
-  ring();renderGuide();
+  ring();renderGuide();renderHR();
   if(now-lastSave>5000){lastSave=now;persist()}}
 function persist(){const {watch,sim,...rest}=R;save(LKEY,{...rest,route:R.route?{idx:R.route.idx,at:R.route.at,ti:R.route.ti}:null,routeRef:R.route?{name:R.route.name,pts:R.route.pts,turns:R.route.turns,dist:R.route.total}:null,saved:Date.now()})}
 function setCtrl(){const c=$('ctrl');$('setup').style.display=R.state==='idle'?'block':'none';
@@ -549,7 +591,7 @@ $('ctrl').onclick=e=>{const id=e.target.id;
   if(id==='bStop')ask('Terminer et enregistrer la course ?',finish)};
 function countdown(){unlockAudio();startGPS();wake();let n=Math.max(0,+S.count||0);if(!n)return begin();$('setup').style.display='none';$('ctrl').innerHTML='';
   $('tTime').textContent=n;say(String(n));const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);begin()}else{$('tTime').textContent=n;say(String(n));beep()}},1000)}
-function fresh(){return{state:'running',pts:[],dist:0,moving:0,lastTick:Date.now(),gain:0,lastAlt:null,splits:[],laps:[],nextAnn:0,start:Date.now(),still:0,recent:[],mode,goal:null,iv:null,goalDone:false,half:false,lastWarn:0,route:null}}
+function fresh(){return{state:'running',pts:[],dist:0,moving:0,lastTick:Date.now(),gain:0,lastAlt:null,splits:[],laps:[],nextAnn:0,start:Date.now(),still:0,recent:[],mode,goal:null,iv:null,goalDone:false,half:false,lastWarn:0,route:null,hr:[],hrZ:[0,0,0,0,0],lastHrT:0,lastHrWarn:0}}
 function begin(){Object.assign(R,fresh());
   if(mode==='objectif'){const ty=$('goalType').value,v=+$('goalVal').value||5;R.goal={type:ty,val:v};if(ty==='pace'){R.goal.pace=parseP(S.target)||Math.round(avgPace())}$('goalProg').style.display='block'}
   if(mode==='fractionne')R.iv=buildIntervals();
@@ -572,6 +614,7 @@ function finish(){tick();clearInterval(loop);stopGPS();try{lock&&lock.release()}
   const prev=R.splits.reduce((a,b)=>a+b,0);
   const pts=[];for(const p of R.pts){const l=pts[pts.length-1];if(!l||hav(l,p)>5)pts.push([+p[0].toFixed(6),+p[1].toFixed(6),p[2],p[3]==null?null:Math.round(p[3])])}
   const run={id:R.start,start:R.start,dur:Math.round(R.moving),dist:Math.round(R.dist),gain:Math.round(R.gain),splits:R.splits.map(Math.round),last:{d:Math.round(R.dist%1000),t:Math.round(R.moving-prev)},laps:R.laps.map(l=>({d:Math.round(l.d),t:Math.round(l.t)})),mode:R.mode,route:R.route?R.route.name:null,feel:0,note:'',pts};
+  if(R.hr&&R.hr.length>3){const b=R.hr.map(h=>h[1]);run.hr=R.hr.filter((_,i)=>i%2===0);run.hrAvg=Math.round(b.reduce((a,x)=>a+x,0)/b.length);run.hrMax=Math.max(...b);run.hrZ=R.hrZ.map(Math.round)}
   runs.unshift(run);if(!save(KEY,runs)){run.pts=run.pts.filter((_,i)=>i%3===0);save(KEY,runs)}
   const wk=runs.filter(r=>r.start>=weekStart(Date.now())).reduce((a,r)=>a+r.dist,0);
   say(`Course terminée. ${kmWords(R.dist)} en ${timeWords(R.moving)}. Cette semaine : ${kmWords(wk)}.`);
@@ -597,6 +640,9 @@ function openDetail(id){cur=runs.find(r=>r.id===id);if(!cur)return;show('detail'
   $('dLapsBox').style.display=cur.laps&&cur.laps.length?'block':'none';
   if(cur.laps&&cur.laps.length)$('dLaps').innerHTML='<tr><th>Tour</th><th>Distance</th><th>Temps</th><th>Allure</th></tr>'+cur.laps.map((l,i)=>`<tr><td>${i+1}</td><td>${fmtK(l.d)} km</td><td>${fmtT(l.t)}</td><td>${fmtP(l.t/(l.d/1000))}</td></tr>`).join('');
   for(const b of $('dFeel').children)b.classList.toggle('on',+b.dataset.f===cur.feel);$('dNote').value=cur.note||'';
+  $('dHrBox').style.display=cur.hr?'block':'none';
+  if(cur.hr){$('dHrSum').textContent=`Moyenne ${cur.hrAvg} bpm · max ${cur.hrMax} bpm`;lineChart($('dHr'),cur.hr.map(h=>h[0]),cur.hr.map(h=>h[1]),{fill:true,fmtY:v=>Math.round(v)+'',fmtX:v=>fmtT(v),color:'#ff1f5a'});
+    const tot=cur.hrZ.reduce((a,x)=>a+x,0)||1;$('dZones').innerHTML=ZONES.map((z,i)=>`<div class="zrow"><span>${z.n.split(' · ')[1]}</span><div class="track"><div class="bar" style="width:${cur.hrZ[i]/tot*100}%;background:${z.c}"></div></div><span style="text-align:right">${fmtT(cur.hrZ[i])}</span></div>`).join('')}
   $('gpxBox').style.display='none';
   const bk=buckets(cur),paces=bk.map(b=>Math.min(b.pace,900));
   if(bk.length>2)lineChart($('dPace'),bk.map(b=>b.x),paces,{invert:true,fill:false,fmtY:fmtP});else $('dPace').innerHTML='';
@@ -615,7 +661,8 @@ $('dNote').oninput=()=>{if(cur){cur.note=$('dNote').value;save(KEY,runs)}};
 $('bDel').onclick=()=>ask('Supprimer cette course ?',()=>{runs=runs.filter(r=>r!==cur);save(KEY,runs);show('hist')});
 $('bAsRoute').onclick=()=>{if(!cur)return;const pts=thin(cur.pts.map(p=>[p[0],p[1]]),6);routes.unshift({id:Date.now(),name:`Parcours du ${dShort(cur.start)}`,dist:Math.round(cumul(pts).pop()),pts,turns:[],elev:null});save(RKEY,routes);$('bAsRoute').textContent='Ajouté à Mes parcours ✓'};
 async function shareFile(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return true}}catch(e){if(e.name==='AbortError')return true}return false}
-$('bGpx').onclick=async()=>{const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Foulee" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Course ${dShort(cur.start)}</name><type>running</type><trkseg>\n`+cur.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${p[3]!=null?`<ele>${p[3]}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('\n')+'\n</trkseg></trk></gpx>';
+const hrAt=t=>{if(!cur.hr)return'';const s=(t-cur.start)/1000;let b=cur.hr[0];for(const h of cur.hr){if(h[0]>s)break;b=h}return `<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${b[1]}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>`};
+$('bGpx').onclick=async()=>{const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Foulee" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><name>Course ${dShort(cur.start)}</name><type>running</type><trkseg>\n`+cur.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${p[3]!=null?`<ele>${p[3]}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time>${hrAt(p[2])}</trkpt>`).join('\n')+'\n</trkseg></trk></gpx>';
   $('gpxTxt').value=g;const f=new File([g],`course-${cur.id}.gpx`,{type:'application/gpx+xml'});
   if(await shareFile(f))return;try{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}catch(e){}$('gpxBox').style.display='block'};
 $('bCopy').onclick=()=>{navigator.clipboard?.writeText($('gpxTxt').value).then(()=>$('bCopy').textContent='Copié ✓').catch(()=>$('gpxTxt').select())};
@@ -628,7 +675,7 @@ $('bShare').onclick=async()=>{const W=1080,H=1350,cv=document.createElement('can
     pts.forEach((p,i)=>{const X=ox+(p[1]-c)*k*s,Y=oy+(b-p[0])*s;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();x.shadowBlur=0}
   x.fillStyle='#ffffff';x.font='200 230px Outfit,sans-serif';x.fillText(fmtK(cur.dist),76,1030);
   const tw=x.measureText(fmtK(cur.dist)).width;x.font='400 76px Outfit,sans-serif';x.fillText('km',96+tw,1030);
-  [[fmtT(cur.dur),'durée'],[fmtP(cur.dur/(cur.dist/1000)),'allure /km'],[cur.gain+' m','dénivelé']].forEach(([v,l],i)=>{x.globalAlpha=1;x.font='400 78px Outfit,sans-serif';x.fillText(v,80+i*330,1160);x.globalAlpha=.8;x.font='400 34px Outfit,sans-serif';x.fillText(l,80+i*330,1208)});
+  [[fmtT(cur.dur),'durée'],[fmtP(cur.dur/(cur.dist/1000)),'allure /km'],cur.hrAvg?[cur.hrAvg+' bpm','cardio moyen']:[cur.gain+' m','dénivelé']].forEach(([v,l],i)=>{x.globalAlpha=1;x.font='400 78px Outfit,sans-serif';x.fillText(v,80+i*330,1160);x.globalAlpha=.8;x.font='400 34px Outfit,sans-serif';x.fillText(l,80+i*330,1208)});
   x.globalAlpha=.85;x.font='500 36px Outfit,sans-serif';x.fillText(cap(dateL(cur.start))+'  ·  Foulée',80,1290);x.globalAlpha=1;
   cv.toBlob(async bl=>{const f=new File([bl],`foulee-${cur.id}.png`,{type:'image/png'});if(await shareFile(f))return;
     const url=URL.createObjectURL(bl);ask('Appui long sur l\'image pour l\'enregistrer ou la partager.',null,{body:`<img src="${url}" alt="Résumé de la course">`,yes:'Fermer',noBtn:false})},'image/png')};
@@ -656,7 +703,7 @@ function renderStats(){const now=Date.now(),ws=weekStart(now),m0=new Date();m0.s
 
 /* =================== RÉGLAGES =================== */
 const bind=(id,k,num)=>{const el=$(id);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];el.onchange=()=>{S[k]=el.type==='checkbox'?el.checked:num?+el.value:el.value;save(SKEY,S)}};
-bind('sVoice','voice');bind('sEvery','every',1);bind('sGuide','guide');bind('sAuto','auto');bind('sTarget','target');bind('sWeek','week',1);bind('sWeight','weight',1);bind('sCount','count',1);bind('sSim','sim');
+bind('sVoice','voice');bind('sEvery','every',1);bind('sGuide','guide');bind('sAuto','auto');bind('sTarget','target');bind('sWeek','week',1);bind('sWeight','weight',1);bind('sHrMax','hrmax',1);bind('sHrAlert','hrAlert',1);bind('sHrSay','hrSay');bind('sCount','count',1);bind('sSim','sim');
 $('bExport').onclick=()=>{const t=$('dataTxt');t.style.display='block';t.value=JSON.stringify({runs,routes});t.select();navigator.clipboard?.writeText(t.value).then(()=>$('bExport').textContent='Copié ✓').catch(()=>{})};
 $('bImport').onclick=()=>{const t=$('dataTxt');if(t.style.display!=='block'||!t.value.trim()){t.style.display='block';t.value='';t.focus();return}
   try{let d=JSON.parse(t.value);if(Array.isArray(d))d={runs:d,routes:[]};const ids=new Set(runs.map(r=>r.id)),rids=new Set(routes.map(r=>r.id));
