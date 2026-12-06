@@ -328,8 +328,8 @@ function turnText(st){const m=st.maneuver,t=m.type,mod=m.modifier,nm=st.name?` s
   if(mod==='uturn')return{d:'uturn',t:'Fais demi-tour'};
   if(!mod||mod==='straight'||(t==='continue'&&mod&&mod.startsWith('slight')))return null;
   return{d:mod,t:`Tourne ${MOD[mod]}${nm}`}}
-async function routeVia(wps){
-  const u=`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${wps.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';')}?overview=full&geometries=geojson&steps=true`;
+async function routeVia(wps,straightOn){
+  const u=`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${wps.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';')}?overview=full&geometries=geojson&steps=true${straightOn?'&continue_straight=true':''}`;
   const j=await fetchJSON(u);if(!j.routes||!j.routes[0])throw new Error('noroute');
   const r=j.routes[0],pts=r.geometry.coordinates.map(c=>[c[1],c[0]]),turns=[];
   for(const leg of r.legs)for(const st of leg.steps){const tt=turnText(st);if(tt)turns.push({p:[st.maneuver.location[1],st.maneuver.location[0]],t:tt.t,d:tt.d})}
@@ -379,16 +379,38 @@ async function addWp(p,whole){const prev=whole?null:P.wps[P.wps.length-1];busy(t
 function combine(){if(!P.segs.length){P.route=null;$('pSum').style.display='none';drawPlan();return}
   const pts=[],turns=[];let dist=0;for(const s of P.segs){pts.push(...(pts.length?s.pts.slice(1):s.pts));turns.push(...s.turns);dist+=s.dist}
   setRoute({pts,turns,dist})}
-async function setRoute(r){P.route=r;drawPlan();if(pmap&&r.pts.length>1)pmap.fitBounds(pLine.getBounds(),{padding:[24,24]});
+async function setRoute(r){P.route=r;drawPlan();if(pmap&&r.pts.length>1){pmap.invalidateSize();pmap.fitBounds(L.latLngBounds(r.pts.map(p=>[p[0],p[1]])),{padding:[24,24],maxZoom:16,animate:false})}
   $('pSum').style.display='block';$('pDist').textContent=fmtK(r.dist);$('pEta').textContent=fmtT(r.dist/1000*avgPace());$('pGain').textContent='…';$('pProf').innerHTML='';
   const mine=r;try{const e=r.elev||await elevate(r.pts);if(P.route!==mine)return;r.elev=e;$('pGain').textContent=e.gain;lineChart($('pProf'),e.xs,e.ys,{fmtY:v=>Math.round(v)+' m'})}catch(e){$('pGain').textContent='–'}}
+/* ---- boucles : vraie boucle, le moins de passages en double possible ---- */
+function resample(pts,step){const o=[pts[0]];let acc=0;for(let i=1;i<pts.length;i++){const A=pts[i-1],B=pts[i],d=hav(A,B);if(!d)continue;let t=step-acc;
+  while(t<=d){o.push([A[0]+(B[0]-A[0])*t/d,A[1]+(B[1]-A[1])*t/d]);t+=step}acc=(acc+d)%step}o.push(pts[pts.length-1]);return o}
+function trimSpurs(q){ // coupe les allers-retours et petites raquettes (retour au même point peu après)
+  const c=cumul(q),win=Math.min(1200,c[c.length-1]*0.22);let out=[],i=0;
+  while(i<q.length){let cut=-1;for(let j=i+4;j<q.length&&c[j]-c[i]<=win;j++)if(hav(q[i],q[j])<12)cut=j;
+    out.push(q[i]);i=cut>0?cut+1:i+1}return out}
+function overlapRatio(q){ // part du trajet qui repasse à moins de 15 m d'un endroit déjà emprunté
+  const c=cumul(q),g=new Map(),key=(a,b)=>a+','+b,cs=0.00015;let dup=0;
+  q.forEach((p,k)=>{const gx=Math.floor(p[0]/cs),gy=Math.floor(p[1]/cs);let hit=false;
+    for(let dx=-1;dx<=1&&!hit;dx++)for(let dy=-1;dy<=1&&!hit;dy++)for(const m of g.get(key(gx+dx,gy+dy))||[])if(c[k]-c[m]>80&&hav(p,q[m])<15){hit=true;break}
+    if(hit&&k>0)dup+=c[k]-c[k-1];const kk=key(gx,gy);(g.get(kk)||g.set(kk,[]).get(kk)).push(k)});
+  return dup/(c[c.length-1]||1)}
+async function loopCandidate(start,brg,r,n){const c=dest(start,brg,r),wps=[start];
+  for(let i=1;i<=n;i++)wps.push(dest(c,(brg+180+i*360/(n+1)+(Math.random()*16-8))%360,r*(0.9+Math.random()*0.2)));wps.push(start);
+  const res=await routeVia(wps,true);let q=trimSpurs(resample(res.pts,10));const dist=cumul(q).pop();
+  const turns=res.turns.filter(t=>q.some(p=>hav(p,t.p)<15));return{pts:q,dist,turns,overlap:overlapRatio(q),brg,r,n}}
+const loopScore=(c,target)=>c.overlap*3+Math.abs(c.dist-target)/target;
 async function genLoop(newSeed){if(P.busy||!P.start)return;if(newSeed)P.seed++;const km=+$('pKm').value,target=km*1000;
-  busy(true,`Recherche d'une boucle de ${fmt1(km)} km…`);let r=target/(2*Math.PI)*0.72,best=null;const b0=(P.seed*137.5+(P.seed?Math.random()*40:0))%360;
-  try{for(let k=0;k<4;k++){const c=dest(P.start,b0,r),wps=[P.start];const n=km>12?4:3;
-      for(let i=1;i<=n;i++)wps.push(dest(c,(b0+180+i*360/(n+1)+(Math.random()*20-10))%360,r));wps.push(P.start);
-      const res=await routeVia(wps);if(!best||Math.abs(res.dist-target)<Math.abs(best.dist-target))best=res;
-      if(Math.abs(res.dist-target)/target<0.08)break;r*=target/res.dist}
-    busy(false,`Boucle trouvée : ${fmtK(best.dist)} km. Pas convaincu ? Demande une autre proposition.`);$('bAgain').disabled=false;P.segs=[];setRoute(best)}
+  busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);
+  const n=km<3?4:km<10?5:6,r0=target/(2*Math.PI)*0.7,base=(P.seed*83+Math.random()*30)%360;
+  try{const first=await Promise.allSettled([0,120,240].map(o=>loopCandidate(P.start,(base+o)%360,r0,n)));
+    const ok=first.filter(x=>x.status==='fulfilled').map(x=>x.value);if(!ok.length)throw new Error('none');
+    let best=ok.sort((a,b)=>loopScore(a,target)-loopScore(b,target))[0];
+    for(let k=0;k<3;k++){const err=Math.abs(best.dist-target)/target;if(err<0.06&&best.overlap<0.05)break;busy(true,`Ajustement de la boucle… (${k+2}/4)`);
+      try{const c=await loopCandidate(P.start,best.brg+(Math.random()*20-10),best.r*target/best.dist,best.n);if(loopScore(c,target)<loopScore(best,target))best=c}catch(e){}}
+    const pc=Math.round(best.overlap*100);
+    busy(false,`Boucle de ${fmtK(best.dist)} km, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
+    $('bAgain').disabled=false;P.segs=[];setRoute({pts:best.pts,dist:best.dist,turns:best.turns})}
   catch(e){busy(false,'Impossible de calculer une boucle (connexion ?). Essaie le mode Dessiner.')}}
 $('pModes').onclick=e=>{const b=e.target.closest('button');if(!b)return;P.mode=b.dataset.p;for(const x of $('pModes').children)x.classList.toggle('on',x===b);
   const sv=P.mode==='saved';$('pBuild').style.display=sv?'none':'block';$('pSaved').style.display=sv?'block':'none';$('pLoop').style.display=P.mode==='loop'?'block':'none';$('pDraw').style.display=P.mode==='draw'?'block':'none';
