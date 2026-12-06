@@ -141,6 +141,7 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
       <div class="row"><label for="iReps">Répétitions</label><input id="iReps" type="number" inputmode="numeric" value="8"></div>
       <div class="row"><label for="iWarm">Échauffement (min)</label><input id="iWarm" type="number" inputmode="numeric" value="10"></div>
     </div>
+    <div class="card flex" id="profileTip" style="display:none"><div><div style="font-weight:500">Complète ton profil</div><div class="lab">Âge, poids et taille pour la FC max, les calories et l'alerte cardio.</div></div><button class="small acc" id="bProfile">Ouvrir</button></div>
     <div class="card flex" id="routeCard" style="display:none"><div><div class="lab">Parcours guidé</div><div id="routeName" style="font-weight:600"></div></div><button class="small" id="bRouteX">Retirer</button></div>
     <div class="card flex" id="weather" style="display:none"></div>
     <div class="card"><div class="card flex" style="box-shadow:none;padding:0;margin:0"><div><div class="lab">Cardio</div><div id="hrState">Non connecté</div></div><button class="small acc" id="bHr">Connecter</button></div><div class="lab" id="hrHelp" style="margin-top:8px;display:none"></div></div>
@@ -250,19 +251,25 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
 <!-- ============ RÉGLAGES ============ -->
 <section class="view" id="v-set">
   <h1>Réglages</h1>
+  <h2 style="margin-top:4px">Mon profil</h2>
+  <div class="row"><label for="sAge">Âge</label><input id="sAge" type="number" inputmode="numeric" placeholder="ans"></div>
+  <div class="row"><label for="sWeight">Poids (kg)</label><input id="sWeight" type="number" inputmode="decimal" placeholder="kg"></div>
+  <div class="row"><label for="sHeight">Taille (cm)</label><input id="sHeight" type="number" inputmode="numeric" placeholder="cm"></div>
+  <div class="row"><label for="sHrMax">Fréquence cardiaque max (bpm)<div class="lab">Laisse vide pour l'estimer d'après l'âge</div></label><input id="sHrMax" type="number" inputmode="numeric"></div>
+  <div class="row"><label for="sHrAlertOn">Alerte « ralentis »</label><input type="checkbox" id="sHrAlertOn"></div>
+  <div class="row"><label for="sHrLimit">Ne pas dépasser (bpm)<div class="lab">Laisse vide pour 90 % de la FC max</div></label><input id="sHrLimit" type="number" inputmode="numeric"></div>
+  <div class="note" id="pInfo" style="color:var(--ink)"></div>
+  <h2>Course</h2>
   <div class="row"><label for="sVoice">Annonces vocales</label><input type="checkbox" id="sVoice"></div>
   <div class="row"><label for="sEvery">Annonce tous les (km)</label><select id="sEvery"><option>0.5</option><option>1</option><option>2</option></select></div>
   <div class="row"><label for="sGuide">Guidage sur parcours</label><input type="checkbox" id="sGuide"></div>
   <div class="row"><label for="sAuto">Pause automatique</label><input type="checkbox" id="sAuto"></div>
   <div class="row"><label for="sTarget">Allure cible (min/km)</label><input id="sTarget" placeholder="5:30" inputmode="text"></div>
   <div class="row"><label for="sWeek">Objectif hebdo (km)</label><input id="sWeek" type="number" inputmode="decimal"></div>
-  <div class="row"><label for="sHrMax">Fréquence cardiaque max (bpm)</label><input id="sHrMax" type="number" inputmode="numeric"></div>
-  <div class="row"><label for="sHrAlert">Alerte cardio au-delà de</label><select id="sHrAlert"><option value="0">Jamais</option><option value="2">Zone 2</option><option value="3">Zone 3</option><option value="4">Zone 4</option></select></div>
   <div class="row"><label for="sHrSay">Annoncer le cardio</label><input type="checkbox" id="sHrSay"></div>
-  <div class="row"><label for="sWeight">Poids (kg)</label><input id="sWeight" type="number" inputmode="decimal"></div>
   <div class="row"><label for="sCount">Compte à rebours (s)</label><input id="sCount" type="number" inputmode="numeric"></div>
   <div class="row"><label for="sSim">Mode démo (GPS simulé)</label><input type="checkbox" id="sSim"></div>
-  <div class="note">L'écran reste allumé pendant la course. Si tu verrouilles l'iPhone ou changes d'appli, iOS met le GPS en pause : à ton retour, Foulée reprend le suivi et relie le trou en ligne droite. Si iOS ferme l'appli, ta course est récupérée à la réouverture.</div>
+  <div class="note">Brassard : le guidage parle avant chaque virage (« Dans 100 mètres, tourne à gauche », « Maintenant… »), signale un demi-tour, le mauvais sens et où retrouver le tracé. Monte le volume ou mets tes écouteurs. L'écran reste allumé pendant la course. Si tu verrouilles l'iPhone ou changes d'appli, iOS met le GPS en pause : à ton retour, Foulée reprend le suivi et relie le trou en ligne droite. Si iOS ferme l'appli, ta course est récupérée à la réouverture.</div>
   <h2>Sauvegarde</h2>
   <div class="btns"><button class="small" id="bExport">Copier mes données</button><button class="small" id="bImport">Importer</button></div>
   <textarea id="dataTxt" style="display:none" placeholder="Colle ici une sauvegarde puis appuie sur Importer"></textarea>
@@ -288,7 +295,9 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const KEY='foulee.runs',SKEY='foulee.settings',RKEY='foulee.routes',LKEY='foulee.live';
 let runs=load(KEY,[]),routes=load(RKEY,[]);
-const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:190,hrAlert:0,hrSay:true},load(SKEY,{}));
+const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true},load(SKEY,{}));
+if(S.v!==2){S.hrmax=0;delete S.hrAlert;S.v=2}
+const fcMax=()=>S.hrmax||(S.age?Math.round(208-0.7*S.age):190),hrLimit=()=>S.hrLimit||Math.round(fcMax()*0.9);
 const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
 const fmtP=spk=>(!spk||!isFinite(spk)||spk>1800||spk<90)?'–':fmtT(spk);
 const fmtK=m=>(m/1000).toFixed(2).replace('.',',');
@@ -303,16 +312,19 @@ const hav=(a,b)=>{const dl=(b[0]-a[0])*rad,dn=(b[1]-a[1])*rad;const x=Math.sin(d
 const dest=(p,brg,m)=>{const d=m/6371000,b=brg*rad,l1=p[0]*rad,n1=p[1]*rad;const l2=Math.asin(Math.sin(l1)*Math.cos(d)+Math.cos(l1)*Math.sin(d)*Math.cos(b));const n2=n1+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(l1),Math.cos(d)-Math.sin(l1)*Math.sin(l2));return[l2/rad,n2/rad]};
 const cumul=pts=>{const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+hav(pts[i-1],pts[i]));return c};
 const thin=(pts,m)=>{const o=[];for(const p of pts){const l=o[o.length-1];if(!l||hav(l,p)>=m)o.push(p)}if(pts.length&&o[o.length-1]!==pts[pts.length-1])o.push(pts[pts.length-1]);return o};
-const kcal=m=>Math.round(m/1000*S.weight*1.0);
+const kcal=m=>Math.round(m/1000*(S.weight||70)*1.036);
 const avgPace=()=>{const r=runs.slice(0,10).filter(r=>r.dist>1000);const d=r.reduce((a,x)=>a+x.dist,0),t=r.reduce((a,x)=>a+x.dur,0);return d?t/(d/1000):360};
 const fetchJSON=async(u,ms=12000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}};
 
 /* =================== son, voix, vibration =================== */
-const say=t=>{if(!S.voice||!t||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+let navTill=0; // une consigne de guidage n'est jamais coupée par une annonce ordinaire
+const say=(t,nav)=>{if(!S.voice||!t||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;
+  if(nav){const busy=Date.now()<navTill;navTill=Math.max(Date.now(),navTill)+t.length*85+900;if(busy)speechSynthesis.speak(u);else{beep();speechSynthesis.cancel();setTimeout(()=>speechSynthesis.speak(u),220)}}
+  else if(Date.now()<navTill)speechSynthesis.speak(u);else{speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}};
 const unlockAudio=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}beep(1)};
 const paceWords=s=>{s=Math.round(s);const m=Math.floor(s/60),x=s%60;return `${m} minute${m>1?'s':''}${x?' '+x:''}`};
 const timeWords=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return [h?h+' heure'+(h>1?'s':''):'',m?m+' minute'+(m>1?'s':''):'',x&&!h?x+' seconde'+(x>1?'s':''):''].filter(Boolean).join(' ')||'0 seconde'};
-const kmWords=m=>{const k=m/1000;return (Number.isInteger(+k.toFixed(2))?String(Math.round(k)):k.toFixed(1).replace('.',' virgule '))+' kilomètre'+(k>=2?'s':'')};
+const kmWords=m=>{if(m<1000)return `${Math.round(m/10)*10} mètres`;const k=m/1000;return (Number.isInteger(+k.toFixed(2))?String(Math.round(k)):k.toFixed(1).replace('.',' virgule '))+' kilomètre'+(k>=2?'s':'')};
 function beep(silent){try{const c=beep.c||(beep.c=new (window.AudioContext||window.webkitAudioContext)());if(c.state==='suspended')c.resume();const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=silent?0.0001:.15;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.18)}catch(e){}}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 let lock=null;const wake=async()=>{try{if('wakeLock' in navigator)lock=await navigator.wakeLock.request('screen')}catch(e){}};
@@ -502,27 +514,56 @@ function milestones(){
 
 /* ---- guidage sur parcours ---- */
 const ARROWS={left:'M15 19V11H6M10 7L6 11l4 4','slight left':'M16 20V12L9 6M9 11V6h5','sharp left':'M16 6v8H7M11 18l-4-4 4-4',right:'M9 19V11h9M14 7l4 4-4 4','slight right':'M8 20V12l7-6M15 11V6h-5','sharp right':'M8 6v8h9M13 18l4-4-4-4',uturn:'M8 20V9a4 4 0 0 1 8 0v4M12 10l4 4 4-4',round:'M12 21v-5M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M15 9l3-3M18 10V6h-4',straight:'M12 20V5M7 10l5-5 5 5'};
-function prepRoute(r){const pts=r.pts,cum=cumul(pts);let k=0;const turns=(r.turns||[]).map(t=>{let bi=k,bd=Infinity;for(let i=k;i<Math.min(pts.length,k+400);i++){const d=hav(pts[i],t.p);if(d<bd){bd=d;bi=i}}k=bi;return{...t,i:bi}});
-  return{name:r.name,pts,cum,total:cum[cum.length-1],turns,ti:0,idx:0,at:0,off:0,offSaid:false,done:false,annFar:-1}}
-function guide(pt){const g=R.route;if(!g)return;let bi=g.idx,bd=Infinity;
+const brg=(a,b)=>{const l1=a[0]*rad,l2=b[0]*rad,dn=(b[1]-a[1])*rad;return(Math.atan2(Math.sin(dn)*Math.cos(l2),Math.cos(l1)*Math.sin(l2)-Math.sin(l1)*Math.cos(l2)*Math.cos(dn))/rad+360)%360};
+const angD=(a,b)=>((b-a+540)%360)-180; // de a vers b : négatif = à gauche
+function geoTurns(pts,cum,minA){ // virages déduits de la forme du tracé (tracés dessinés, GPX, anciennes courses)
+  const c=[];for(let i=1;i<pts.length-1;i++){let a=i,b=i;while(a>0&&cum[i]-cum[a]<20)a--;while(b<pts.length-1&&cum[b]-cum[i]<20)b++;
+    if(cum[i]-cum[a]<8||cum[b]-cum[i]<8)continue;const d=angD(brg(pts[a],pts[i]),brg(pts[i],pts[b]));if(Math.abs(d)>=minA)c.push({i,d})}
+  const out=[];for(const t of c){const l=out[out.length-1];if(l&&cum[t.i]-cum[l.i]<30){if(Math.abs(t.d)>Math.abs(l.d))out[out.length-1]=t}else out.push(t)}
+  return out.map(({i,d})=>{const A=Math.abs(d),side=d<0?'left':'right';const dir=A>=150?'uturn':A>=110?'sharp '+side:side;
+    return{p:pts[i],i,d:dir,t:dir==='uturn'?'Fais demi-tour':`Tourne ${MOD[dir]}`}})}
+function prepRoute(r){const pts=r.pts,cum=cumul(pts);let k=0;let turns=(r.turns||[]).map(t=>{let bi=k,bd=Infinity;for(let i=k;i<Math.min(pts.length,k+400);i++){const d=hav(pts[i],t.p);if(d<bd){bd=d;bi=i}}k=bi;return{...t,i:bi}});
+  const geo=geoTurns(pts,cum,turns.length?100:40).filter(g=>!turns.some(t=>Math.abs(cum[t.i]-cum[g.i])<40));turns=turns.concat(geo).sort((a,b)=>a.i-b.i);
+  return{name:r.name,pts,cum,total:cum[cum.length-1],turns,ti:0,idx:0,at:0,off:0,isOff:false,offSaid:0,wrong:0,wrongSaid:0,done:false,near:false,annFar:-1,heading:null,prev:null}}
+const lc=t=>t.charAt(0).toLowerCase()+t.slice(1);
+function guide(pt){const g=R.route;if(!g)return;let bi=g.idx,bd=Infinity,bt=0;const now=Date.now();
+  if(g.prev&&hav(g.prev,pt)>6){g.heading=brg(g.prev,pt);g.prev=pt}else if(!g.prev)g.prev=pt;
   const cap=g.at+Math.max(0,R.dist-(g.ran??0))+60;g.ran=R.dist; // on ne peut pas avancer sur le tracé plus vite qu'on ne court
-  let bt=0;const k=Math.cos(pt[0]*rad)*111320,M=111320;
+  const k=Math.cos(pt[0]*rad)*111320,M=111320;
   const scan=(a,lim)=>{for(let i=a;i<g.pts.length-1&&g.cum[i]<=lim;i++){const A=g.pts[i],B=g.pts[i+1];const bx=(B[1]-A[1])*k,by=(B[0]-A[0])*M,px=(pt[1]-A[1])*k,py=(pt[0]-A[0])*M,L2=bx*bx+by*by;
-    let t=L2?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(px-t*bx,py-t*by);if(d<bd){bd=d;bi=i;bt=t}}};
-  scan(Math.max(0,g.idx-15),cap);if(bd>200)scan(0,cap+2000);
+    let t=L2?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(px-t*bx,py-t*by);
+    // portions superposées (aller-retour, demi-tour) : on préfère celle qui va dans le sens de la course
+    const sc=d+(g.heading!=null&&L2>1&&Math.abs(angD(g.heading,Math.atan2(bx,by)/rad))>100?25:0);if(sc<bs){bs=sc;bd=d;bi=i;bt=t}}};
+  let bs=Infinity;scan(Math.max(0,g.idx-15),cap);if(bd>200){bs=Infinity;scan(0,cap+2000)}
   if(bd<60){const at=g.cum[bi]+bt*(g.cum[bi+1]-g.cum[bi]);if(at>=g.at-30){g.idx=bi;g.at=Math.max(g.at,at)}}
-  if(bd>45){g.off++;if(g.off>=3&&!g.offSaid&&S.guide){say('Attention, tu t\'écartes du parcours');buzz([500,200,500]);g.offSaid=true}}
-  else{if(g.offSaid&&S.guide)say('Tu es de retour sur le parcours');g.off=0;g.offSaid=false}
-  while(g.ti<g.turns.length&&g.turns[g.ti].i<g.idx-2)g.ti++;
+  if(!S.guide)return;
+  // hors parcours : dire où se trouve le tracé
+  if(bd>40){ // sur le tracé mais hors de la zone attendue : mauvais sens, ou raccourci dans le bon sens
+    const sv=[bd,bi,bt,g.heading];bd=Infinity;bs=Infinity;g.heading=null;scan(0,Infinity);g.heading=sv[3];const bd2=bd,bi2=bi;[bd,bi,bt]=sv;
+    if(bd2<25&&g.heading!=null){const seg=brg(g.pts[bi2],g.pts[bi2+1]);
+      if(Math.abs(angD(g.heading,seg))>140){g.off=0;g.wrong++;if(g.wrong>=3&&now-g.wrongSaid>40000){say('Tu cours dans le mauvais sens. Fais demi-tour.',true);buzz([500,200,500]);g.wrongSaid=now;g.wrong=0}return}
+      if(Math.abs(angD(g.heading,seg))<40&&g.cum[bi2]>g.at){g.idx=bi2;g.at=g.cum[bi2];g.ran=R.dist;g.off=0;return}}
+    g.off++;if(g.off>=3&&now-g.offSaid>45000){const A=g.pts[bi],B=g.pts[bi+1],P=[A[0]+(B[0]-A[0])*bt,A[1]+(B[1]-A[1])*bt];
+      let where='';if(g.heading!=null){const rel=angD(g.heading,brg(pt,P));where=Math.abs(rel)<40?'devant toi':Math.abs(rel)>140?'derrière toi':rel<0?'sur ta gauche':'sur ta droite'}
+      say(`Tu t'écartes du parcours. Il est à ${Math.max(10,Math.round(bd/10)*10)} mètres ${where}.`,true);buzz([500,200,500]);g.offSaid=now;g.isOff=true}return}
+  if(bd<25){if(g.isOff){say('C\'est bon, tu es de nouveau sur le parcours.',true);g.isOff=false}g.off=0}
+  // mauvais sens
+  if(bd<30&&g.heading!=null&&R.recent.length>2){const seg=brg(g.pts[bi],g.pts[bi+1]);if(Math.abs(angD(g.heading,seg))>140)g.wrong++;else g.wrong=0;
+    if(g.wrong>=4&&now-g.wrongSaid>40000){say('Tu cours dans le mauvais sens. Fais demi-tour.',true);buzz([500,200,500]);g.wrongSaid=now;g.wrong=0;return}}
+  // virages : distance mesurée le long du tracé
+  while(g.ti<g.turns.length&&g.cum[g.turns[g.ti].i]<g.at-15)g.ti++;
   const nt=g.turns[g.ti];
-  if(nt&&S.guide){const d=hav(pt,nt.p);
-    if(d<130&&d>60&&g.annFar!==g.ti){say(`Dans ${Math.round(d/10)*10} mètres, ${nt.t.charAt(0).toLowerCase()+nt.t.slice(1)}`);g.annFar=g.ti}
-    if(d<28){say(nt.t);buzz(250);g.ti++}}
-  if(!g.done&&g.total-g.at<30&&R.dist>g.total*0.6){g.done=true;say('Parcours terminé, bravo !');buzz([300,100,300,100,300])}}
+  if(nt){const d=g.cum[nt.i]-g.at;
+    if(d<=160&&d>70&&g.annFar!==g.ti){say(`Dans ${Math.round(d/10)*10} mètres, ${lc(nt.t)}.`,true);g.annFar=g.ti}
+    else if(d<=25){const nx=g.turns[g.ti+1],then=nx&&g.cum[nx.i]-g.cum[nt.i]<70?`, puis ${lc(nx.t)}`:'';
+      say(nt.d==='uturn'?`Fais demi-tour maintenant${then}.`:`Maintenant, ${lc(nt.t)}${then}.`,true);buzz(250);g.ti++}}
+  const rem=g.total-g.at;
+  if(!g.near&&rem<220&&rem>60&&R.dist>g.total*0.6){g.near=true;say('Plus que 200 mètres avant l\'arrivée !')}
+  if(!g.done&&rem<30&&R.dist>g.total*0.6){g.done=true;say('Parcours terminé, bravo !');buzz([300,100,300,100,300])}}
 function renderGuide(){const g=R.route;if(!g){$('guide').classList.remove('on');return}$('guide').classList.add('on');
   const nt=g.turns[g.ti],last=R.pts[R.pts.length-1],rem=Math.max(0,g.total-g.at);
   const dir=nt?nt.d:'straight';$('gArrow').innerHTML=`<svg viewBox="0 0 24 24"><path d="${ARROWS[dir]||ARROWS.straight}"/></svg>`;
-  $('gText').textContent=g.done?'Parcours terminé':nt&&last?`${nt.t} · ${Math.round(hav(last,nt.p))} m`:'Suis le tracé';
+  $('gText').textContent=g.done?'Parcours terminé':g.isOff?'Hors parcours : rejoins le tracé':nt?`${nt.t} · ${Math.max(0,Math.round(g.cum[nt.i]-g.at))} m`:'Continue tout droit';
   $('gSub').textContent=`Reste ${fmtK(rem)} km sur ${fmtK(g.total)}`+(g.off>=3?' · hors parcours':'')}
 
 /* ---- fractionné ---- */
@@ -533,17 +574,19 @@ function tickIntervals(){const I=R.iv;if(!I)return;let acc=0;for(let k=0;k<I.ph.
 
 /* ---- cardio Bluetooth (Apple Watch via app de diffusion, ceinture, montre de sport) ---- */
 const ZONES=[{n:'Zone 1 · Récupération',c:'#b9a6ff'},{n:'Zone 2 · Endurance',c:'#7d8cff'},{n:'Zone 3 · Tempo',c:'#ffb35c'},{n:'Zone 4 · Seuil',c:'#ff7a59'},{n:'Zone 5 · Max',c:'#ff1f5a'}];
-const zoneOf=b=>{const f=b/(S.hrmax||190);return f<.6?0:f<.7?1:f<.8?2:f<.9?3:4};
+const zoneOf=b=>{const f=b/fcMax();return f<.6?0:f<.7?1:f<.8?2:f<.9?3:4};
 const HR={dev:null,bpm:0,last:0,tries:0,sim:null};
 function onBpm(bpm){if(!(bpm>=30&&bpm<=240))return;const now=Date.now();HR.bpm=bpm;HR.last=now;
   if(R.state==='running'){const dt=R.lastHrT?Math.min(5,(now-R.lastHrT)/1000):0;R.hrZ[zoneOf(bpm)]+=dt;R.lastHrT=now;
     if(!R.hr.length||R.moving-R.hr[R.hr.length-1][0]>=2)R.hr.push([Math.round(R.moving),bpm]);
-    const z=zoneOf(bpm)+1;if(S.hrAlert&&z>S.hrAlert&&now-R.lastHrWarn>60000){R.lastHrWarn=now;say(`Cardio ${bpm}, tu es en zone ${z}. Ralentis un peu.`);buzz([400,150,400])}}
+    const lim=hrLimit();if(S.hrAlertOn&&lim){if(bpm>=lim){if(!R.hrHigh||now-R.lastHrWarn>30000){R.hrHigh=true;R.lastHrWarn=now;say(`Cardio ${bpm}. Tu dépasses ton maximum de ${lim}. Ralentis.`,true);buzz([400,150,400])}}
+      else if(R.hrHigh&&bpm<lim-5){R.hrHigh=false;say('Cardio redescendu, tu peux reprendre ton rythme.')}}}
   else if(R.state!=='idle')R.lastHrT=now;
   renderHR()}
 function renderHR(){const fresh=HR.bpm&&Date.now()-HR.last<10000;$('hrLive').classList.toggle('on',!!HR.dev||!!HR.sim);
   if(!HR.dev&&!HR.sim)return;$('hrBpm').textContent=fresh?HR.bpm:'–';const z=fresh?zoneOf(HR.bpm):-1;
-  $('hrZone').textContent=fresh?ZONES[z].n:'Signal cardio perdu…';$('hrZone').style.color=fresh?ZONES[z].c:'';
+  const hi=fresh&&S.hrAlertOn&&HR.bpm>=hrLimit();$('hrLive').style.outline=hi?'3px solid #ff1f5a':'';
+  $('hrZone').textContent=fresh?(hi?`Ralentis · max ${hrLimit()}`:ZONES[z].n):'Signal cardio perdu…';$('hrZone').style.color=fresh?ZONES[z].c:'';
   [...$('hrZbar').children].forEach((el,i)=>el.style.background=i<=z?ZONES[i].c:'')}
 function hrStatus(t,help){$('hrState').textContent=t;$('hrHelp').style.display=help?'block':'none';if(help)$('hrHelp').textContent=help}
 function parseHR(e){const v=e.target.value,f=v.getUint8(0);onBpm(f&1?v.getUint16(1,true):v.getUint8(1))}
@@ -702,8 +745,12 @@ function renderStats(){const now=Date.now(),ws=weekStart(now),m0=new Date();m0.s
   $('sPred').innerHTML=ref?'<tr><th>Distance</th><th>Temps prévu</th><th>Allure</th></tr>'+D.slice(1).map(([n,l])=>{const t=ref.t*Math.pow(l/ref.l,1.06);return`<tr><td>${n}</td><td><span class="num">${fmtT(t)}</span></td><td>${fmtP(t/(l/1000))}</td></tr>`}).join(''):'<tr><td class="empty">Cours au moins 1 km pour obtenir des prédictions.</td></tr>'}
 
 /* =================== RÉGLAGES =================== */
-const bind=(id,k,num)=>{const el=$(id);if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];el.onchange=()=>{S[k]=el.type==='checkbox'?el.checked:num?+el.value:el.value;save(SKEY,S)}};
-bind('sVoice','voice');bind('sEvery','every',1);bind('sGuide','guide');bind('sAuto','auto');bind('sTarget','target');bind('sWeek','week',1);bind('sWeight','weight',1);bind('sHrMax','hrmax',1);bind('sHrAlert','hrAlert',1);bind('sHrSay','hrSay');bind('sCount','count',1);bind('sSim','sim');
+const bind=(id,k,num)=>{const el=$(id);if(el.type==='checkbox')el.checked=!!S[k];else el.value=num&&!S[k]&&el.tagName==='INPUT'?'':S[k];el.onchange=()=>{S[k]=el.type==='checkbox'?el.checked:num?(+el.value||0):el.value;save(SKEY,S)}};
+bind('sVoice','voice');bind('sEvery','every',1);bind('sGuide','guide');bind('sAuto','auto');bind('sTarget','target');bind('sWeek','week',1);bind('sWeight','weight',1);bind('sHrMax','hrmax',1);bind('sHrSay','hrSay');bind('sAge','age',1);bind('sHeight','height',1);bind('sHrLimit','hrLimit',1);bind('sHrAlertOn','hrAlertOn');
+function profileInfo(){$('sHrMax').placeholder=fcMax();$('sHrLimit').placeholder=hrLimit();const bmi=S.weight&&S.height?S.weight/((S.height/100)**2):0;
+  $('pInfo').textContent=(S.age||S.hrmax?`FC max : ${fcMax()} bpm${S.hrmax?'':' (estimée)'}`:'Renseigne ton âge pour estimer ta FC max')+` · alerte au-delà de ${hrLimit()} bpm`+(bmi?` · IMC ${fmt1(bmi)}`:'')+(S.weight?'':' · poids par défaut : 70 kg');
+  $('profileTip').style.display=S.age&&S.weight?'none':'flex'}
+for(const id of ['sAge','sWeight','sHeight','sHrMax','sHrLimit'])$(id).addEventListener('change',profileInfo);bind('sCount','count',1);bind('sSim','sim');
 $('bExport').onclick=()=>{const t=$('dataTxt');t.style.display='block';t.value=JSON.stringify({runs,routes});t.select();navigator.clipboard?.writeText(t.value).then(()=>$('bExport').textContent='Copié ✓').catch(()=>{})};
 $('bImport').onclick=()=>{const t=$('dataTxt');if(t.style.display!=='block'||!t.value.trim()){t.style.display='block';t.value='';t.focus();return}
   try{let d=JSON.parse(t.value);if(Array.isArray(d))d={runs:d,routes:[]};const ids=new Set(runs.map(r=>r.id)),rids=new Set(routes.map(r=>r.id));
@@ -723,7 +770,7 @@ const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').
 if(/iPhone|iPad/.test(navigator.userAgent)&&!standalone&&window.top===window&&!load('foulee.tip',false))$('installTip').style.display='block';
 $('bTipX').onclick=()=>{$('installTip').style.display='none';save('foulee.tip',true)};
 if(window.top!==window)document.documentElement.classList.add('framed');
-setCtrl();loadWeather();ring();
+setCtrl();loadWeather();ring();profileInfo();$('bProfile').onclick=()=>{show('set');setTimeout(()=>$('sAge').focus(),100)};
 // récupération d'une course interrompue (iOS a fermé l'appli)
 const live=load(LKEY,null);
 if(live&&live.state&&live.state!=='idle'&&Date.now()-live.saved<6*3600e3&&live.dist>0){
