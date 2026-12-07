@@ -94,7 +94,7 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
 .fig{position:relative;height:130px;margin:6px 0 4px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .modal{position:fixed;inset:0;background:rgba(43,20,34,.45);display:none;align-items:center;justify-content:center;z-index:2000;padding:20px}
 .modal.on{display:flex}
-.modal>div{background:var(--panel);border-radius:24px;padding:20px;max-width:380px;width:100%;max-height:90vh;overflow:auto}
+.modal>div{background:var(--panel);border-radius:24px;padding:20px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
 .modal img{width:100%;border-radius:16px}
 .note{font-size:14px;color:var(--mute);background:var(--panel);border-radius:18px;padding:12px 14px;margin:12px 0}
 .guide{display:none;background:var(--panel);border-radius:20px;padding:10px 14px;margin:8px 0;align-items:center;gap:12px;box-shadow:var(--shadow)}
@@ -125,6 +125,10 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
 .day{display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
 .day b{font-weight:500}.day .lab{display:block}.day.today{background:var(--soft);border-radius:14px;padding:10px;border:0}
 .tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;margin-right:6px;color:#fff;background:var(--acc)}
+.day[data-day]{cursor:pointer}.day .chev{grid-column:2;justify-self:end;margin-top:-4px;color:var(--mute);font-size:12px}
+.info h3{font-size:15px;font-weight:600;margin:16px 0 4px}.info p,.info li{font-size:14.5px;line-height:1.45;margin:4px 0}.info ol,.info ul{padding-left:1.2em;margin:4px 0}.info .easy{color:var(--mute);font-size:13.5px}
+.faq details{box-shadow:none;margin:0;padding:10px 0;border-bottom:1px solid var(--line);border-radius:0;background:none}.faq details:last-child{border:0}.faq p{font-size:14.5px;line-height:1.45;margin:8px 0 0}
+.welcome ol{padding-left:1.2em;margin:8px 0}.welcome li{margin:6px 0;line-height:1.4}
 .tag.renfo{background:#7d5cff}.tag.mobilite{background:#4fb3a9}.tag.repos{background:var(--panel2);color:var(--mute)}
 #v-work{text-align:center}#v-work .big{font-size:clamp(72px,26vw,120px);font-weight:200;margin:8px 0}
 details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px 0}summary{font-weight:500;cursor:pointer}details li{margin:6px 0}details a{color:var(--acc)}
@@ -243,6 +247,7 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <div class="card" id="dProg" style="display:none"><div style="font-weight:500">Séance du programme</div><div class="lab" id="dProgTxt"></div></div>
   <h2>Ressenti</h2>
   <div class="feel" id="dFeel"><button data-f="1">Très facile</button><button data-f="2">Facile</button><button data-f="3">Moyen</button><button data-f="4">Dur</button><button data-f="5">À fond</button></div>
+  <div class="lab" style="margin-top:8px">Très facile ou Facile : tu pouvais parler sans problème · Moyen : un peu essoufflée · Dur : difficile de parler · À fond : tu n'en pouvais plus (la séance sera refaite).</div>
   <textarea id="dNote" placeholder="Notes : météo, chaussures, sensations…" style="margin-top:10px;height:80px"></textarea>
   <div class="btns">
     <button class="small acc" id="bShare">Image de partage</button>
@@ -266,6 +271,7 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <div class="big num" id="wTime">0:40</div>
   <div class="lab" id="wState"></div>
   <p id="wDesc" style="max-width:34em;margin:14px auto"></p>
+  <p class="lab" id="wEasy" style="max-width:34em;margin:0 auto"></p>
   <div class="track" style="margin:16px 0"><div class="bar" id="wBar" style="width:0"></div></div>
   <div class="lab" id="wNext"></div>
   <div class="btns"><button id="wPause">Pause</button><button id="wSkip">Passer</button><button class="stop" id="wStop">Arrêter</button></div>
@@ -334,7 +340,7 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <button data-v="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Réglages</button>
 </nav>
 
-<div class="modal" id="modal"><div><p id="mText"></p><div id="mBody"></div><div class="btns"><button class="small" id="mNo">Annuler</button><button class="small acc" id="mYes">OK</button></div></div></div>
+<div class="modal" id="modal"><div><p id="mText" style="font-weight:500;font-size:17px;margin-top:0"></p><div id="mBody"></div><div class="btns"><button class="small" id="mNo">Annuler</button><button class="small acc" id="mYes">OK</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -653,9 +659,31 @@ function renderGuide(){const g=R.route;if(!g){$('guide').classList.remove('on');
 
 /* ---- fractionné ---- */
 function buildIntervals(){const w=+$('iWork').value||60,r=+$('iRest').value||60,n=+$('iReps').value||8,wu=(+$('iWarm').value||0)*60;const ph=[];if(wu)ph.push({n:'Échauffement',s:wu});for(let i=1;i<=n;i++){ph.push({n:`Effort ${i}/${n}`,s:w,e:1});if(i<n)ph.push({n:'Récupération',s:r})}ph.push({n:'Retour au calme',s:300});return{ph,i:-1}}
-function tickIntervals(){const I=R.iv;if(!I)return;let acc=0;for(let k=0;k<I.ph.length;k++){acc+=I.ph[k].s;if(R.moving<acc){const p=I.ph[k];if(k!==I.i){I.i=k;say(p.n.replace('/',' sur ')+(p.e?', vas-y !':''));beep();buzz(400)}
+function tickIntervals(){const I=R.iv;if(!I)return;let acc=0;for(let k=0;k<I.ph.length;k++){acc+=I.ph[k].s;if(R.moving<acc){const p=I.ph[k];if(k!==I.i){I.i=k;say(R.prog?coachMsg(I,k):p.n.replace('/',' sur ')+(p.e?', vas-y !':''));beep();buzz(400)}
+  if(R.prog)coachMid(I,k,acc-R.moving);
   const left=acc-R.moving,b=$('phase');b.className='banner on'+(p.e?'':' w');b.textContent=`${p.n} · ${fmtT(left)}`;if(left<=3.6&&left>0&&Math.floor(left)!==I.bp){I.bp=Math.floor(left);beep()}return}}
-  if(I.i!==99){I.i=99;say('Séance terminée, bravo !')}$('phase').textContent='Séance terminée'}
+  if(I.i!==99){I.i=99;say(R.prog?'Séance terminée, bravo ! Tu peux appuyer sur Terminer pour l\'enregistrer, puis dire comment tu t\'es sentie.':'Séance terminée, bravo !')}$('phase').textContent='Séance terminée'}
+
+
+/* ---- coach vocal des séances du programme ---- */
+const durWords=x=>{x=Math.round(x);const m=Math.floor(x/60),r=x%60;return m?(m+' minute'+(m>1?'s':'')+(r===30?' 30':r?' '+r+' secondes':'')):r+' secondes'};
+const TIPS=['Relâche les épaules et les mains.','Petits pas légers, comme si le sol était chaud.','Tu dois pouvoir parler. Sinon, ralentis.','Regarde loin devant toi, pas tes pieds.','Respire calmement, par le nez et la bouche, comme ça vient.','Ralentir n\'est jamais un échec. Va aussi lentement que tu veux.','Coudes pliés, les bras balancent d\'avant en arrière.','Pose le pied sous toi, pas loin devant.'];
+const CHEER=['Tu gères, continue comme ça.','Super, tu es régulière.','Chaque minute compte : tu progresses.','Tu es plus forte que tu ne le crois.','Bien joué, garde ce rythme tranquille.'];
+const pick=(A,I,key)=>{I[key]=((I[key]??-1)+1)%A.length;return A[I[key]]};
+function coachMsg(I,k){const p=I.ph[k],n=p.n,isRun=x=>/^Course/.test(x.n),nRun=I.ph.filter(isRun).length,ri=I.ph.slice(0,k+1).filter(isRun).length,last=k===I.ph.length-1;
+  if(k===0)return `On commence par ${durWords(p.s)} de marche rapide pour t'échauffer. Balance les bras, respire tranquillement. Je te dirai quand courir.`;
+  if(last)return `Bravo, la partie course est finie ! Marche tranquillement ${durWords(p.s)} pour récupérer.`;
+  if(isRun(p))return (nRun===1?'À toi de courir ! ':ri===nRun?'Dernière course ! ':`Course ${ri} sur ${nRun}. `)+`${durWords(p.s)}. `+(ri===1?'Pars tout doucement, tu dois pouvoir parler.':pick(TIPS,I,'t'));
+  if(n==='Marche'){const half=nRun>=4&&ri===Math.ceil(nRun/2)?' Tu as fait la moitié, bravo !':'';return `Marche.${half} Récupère, respire profondément. Prochaine course dans ${durWords(p.s)}.`}
+  if(n==='Footing facile')return I.ph[k-1]&&/plus vite/.test(I.ph[k-1].n)?'On revient au footing facile. Récupère en courant doucement.':`Footing facile, ${durWords(p.s)}. Lentement, tu dois pouvoir parler. ${pick(TIPS,I,'t')}`;
+  let m=n.match(/^Ligne droite (\d)\/(\d)/);if(m)return `Ligne droite ${m[1]} sur ${m[2]}. Accélère progressivement pendant 20 secondes, sans sprinter.`;
+  m=n.match(/^Un peu plus vite (\d+)\/(\d+)/);if(m)return `Un peu plus vite, ${m[1]} sur ${m[2]}, pendant ${durWords(p.s)}. Tu peux encore dire quelques mots, pas plus.`;
+  if(/^Marche ou trottine/.test(n))return 'Marche ou trottine, récupère bien.';
+  return n.replace('/',' sur ')}
+function coachMid(I,k,left){const p=I.ph[k],el=p.s-left,A=I.ann||(I.ann={}),once=(key,f)=>{if(!A[k+key]){A[k+key]=1;f()}};
+  if(p.e&&p.s>=240){const step=p.s>=900?300:180,j=Math.floor(el/step);if(j>=1&&left>45)once('m'+j,()=>say(`Encore ${durWords(Math.round(left/60)*60)}. `+(j%2?pick(CHEER,I,'c'):pick(TIPS,I,'t'))))}
+  if(p.e&&/^Course/.test(p.n)&&p.s>=90&&left<=30&&left>25)once('l',()=>say('Encore 30 secondes, tiens bon.'));
+  if(!p.e&&k>0&&k<I.ph.length-1&&p.s>=45&&left<=10&&left>6)once('r',()=>say('Prépare-toi, ça repart dans 10 secondes.'))}
 
 /* ---- cardio Bluetooth (Apple Watch via app de diffusion, ceinture, montre de sport) ---- */
 const ZONES=[{n:'Zone 1 · Récupération',c:'#b9a6ff'},{n:'Zone 2 · Endurance',c:'#7d8cff'},{n:'Zone 3 · Tempo',c:'#ffb35c'},{n:'Zone 4 · Seuil',c:'#ff7a59'},{n:'Zone 5 · Max',c:'#ff1f5a'}];
@@ -729,15 +757,18 @@ function sessionOf(se){const W=[300,'Échauffement : marche rapide',0],C=[300,'R
   else if(se.k==='st'){lab=`Footing ${se.m} min + 4 lignes droites`;add(...W);add(se.m*60,'Footing facile',1);for(let i=1;i<=4;i++){add(20,`Ligne droite ${i}/4 : accélère progressivement`,1);add(60,'Marche ou trottine',0)}add(...C);tip='Lignes droites : 20 secondes en accélérant progressivement, sans sprinter à fond.'}
   else{lab=`Footing ${se.m} min avec ${se.n} × ${fmtD(se.on)} un peu plus vite`;add(...W);add(600,'Footing facile',1);for(let i=1;i<=se.n;i++){add(se.on,`Un peu plus vite ${i}/${se.n}`,1);add(se.off,'Footing facile',1)}
     const rest=se.m*60-600-se.n*(se.on+se.off);if(rest>60)add(rest,'Footing facile',1);add(...C);tip='« Un peu plus vite » : tu peux encore dire quelques mots, pas tenir une conversation.'}
-  return{lab,tip,ph,total:ph.reduce((a,p)=>a+p.s,0)}}
-const RENFO=[['Squats','Pieds largeur de hanches, descends comme pour t\'asseoir, genoux dans l\'axe des pieds, dos droit.'],['Fentes alternées','Grand pas en avant, le genou arrière descend près du sol, puis reviens. Alterne les jambes.'],
-  ['Pont fessier','Sur le dos, genoux pliés : monte le bassin en serrant les fessiers, redescends lentement.'],['Mollets sur pointes','Debout, monte sur la pointe des pieds puis redescends lentement. Appuie-toi à un mur si besoin.'],
-  ['Gainage planche','Sur les avant-bras et les pointes de pieds, corps aligné, ventre serré. Respire calmement.'],['Gainage latéral','Sur un avant-bras, corps aligné sur le côté. Change de côté à la moitié.'],
-  ['Équilibre sur une jambe','Debout sur une jambe, genou légèrement fléchi. Change de jambe à la moitié.']];
-const MOBI=[['Mollets au mur','Mains au mur, une jambe tendue derrière, talon au sol. Change de jambe à la moitié.'],['Quadriceps','Debout, attrape ton pied derrière toi, genoux serrés. Change à la moitié.'],
-  ['Arrière des cuisses','Talon posé devant toi jambe tendue, penche le buste dos droit. Change à la moitié.'],['Fessiers','Sur le dos, cheville posée sur le genou opposé, tire la cuisse vers toi. Change à la moitié.'],
-  ['Avant des hanches','Un genou au sol, avance doucement le bassin. Change à la moitié.'],['Cercles de hanches','Debout, mains sur les hanches, grands cercles lents dans un sens puis dans l\'autre.'],
-  ['Chevilles','Cercles de chevilles, un pied puis l\'autre.'],['Respiration','Inspire 4 secondes, expire 6 secondes. Relâche les épaules.']];
+  return{lab,tip,ph,k:se.k==='ct'?(/^Sortie/.test(se.lab)?'lg':/^Footing/.test(se.lab)?'ez':'ct'):se.k,total:ph.reduce((a,p)=>a+p.s,0)}}
+const RENFO=[['Squats','Pieds largeur de hanches, descends comme pour t\'asseoir sur une chaise, puis remonte. Genoux dans l\'axe des pieds, dos droit, poids sur les talons.','Plus facile : assieds-toi vraiment sur une chaise et relève-toi.'],
+  ['Fentes alternées','Fais un grand pas en avant, descends le genou arrière près du sol, puis reviens. Alterne les jambes. Le genou avant reste au-dessus de la cheville.','Plus facile : tiens-toi à un mur et descends moins bas.'],
+  ['Pont fessier','Allongée sur le dos, genoux pliés, pieds au sol : monte le bassin en serrant les fessiers, tiens une seconde, redescends lentement.','Plus facile : monte moins haut.'],
+  ['Mollets sur pointes','Debout, monte sur la pointe des pieds, puis redescends lentement, en 3 secondes.','Plus facile : tiens-toi à un mur. Plus dur : sur un seul pied.'],
+  ['Gainage planche','Sur les avant-bras et la pointe des pieds, le corps bien droit de la tête aux talons. Serre le ventre et respire calmement. Ni fesses en l\'air, ni dos creusé.','Plus facile : genoux au sol. Tu peux faire des pauses de quelques secondes.'],
+  ['Gainage latéral','Allongée sur le côté, appuyée sur un avant-bras, monte le bassin pour aligner ton corps. Change de côté à la moitié, je te préviens.','Plus facile : genoux au sol, jambes pliées.'],
+  ['Équilibre sur une jambe','Debout sur une jambe, genou légèrement plié, regard droit devant. Change de jambe à la moitié.','Plus facile : un doigt posé sur un mur. Plus dur : ferme les yeux.']];
+const MOBI=[['Mollets au mur','Mains au mur, une jambe tendue derrière, talon au sol. Change de jambe à la moitié.','Tu dois sentir un étirement doux, jamais une douleur.'],['Quadriceps','Debout, attrape ton pied derrière toi, genoux serrés. Change à la moitié.','Tiens-toi à un mur pour l\'équilibre.'],
+  ['Arrière des cuisses','Talon posé devant toi jambe tendue, penche le buste dos droit. Change à la moitié.','Pas besoin de toucher tes pieds : dos droit avant tout.'],['Fessiers','Sur le dos, cheville posée sur le genou opposé, tire la cuisse vers toi. Change à la moitié.',''],
+  ['Avant des hanches','Un genou au sol, avance doucement le bassin. Change à la moitié.','Mets une serviette sous le genou.'],['Cercles de hanches','Debout, mains sur les hanches, grands cercles lents dans un sens puis dans l\'autre.',''],
+  ['Chevilles','Cercles de chevilles, un pied puis l\'autre.',''],['Respiration','Inspire 4 secondes, expire 6 secondes. Relâche les épaules.','']];
 let SESS=load('foulee.sess',[]);
 const mid=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},dayDiff=(a,b)=>Math.round((mid(b)-mid(a))/864e5);
 function progState(){const P=S.prog;if(!P)return null;let st=P.stage0,cnt=0,bad=0,last=P.start;const steps=[];
@@ -774,14 +805,14 @@ function renderPlan(){const pc=$('planCard'),box=$('planBox');
     <div class="btns"><button class="go" data-start="1">Démarrer</button></div></div>`+HOW;return}
   const ps=progState(),days=dayPlan(7),t=days[0],nx=STAGES[Math.min(STAGES.length-1,ps.st+1)];
   pc.style.display='block';
-  pc.innerHTML=`<div class="wtop"><div><div class="lab">Programme · aujourd'hui</div><div style="font-weight:500">${esc(t.lab)}</div>${t.type==='run'?`<div class="lab">${Math.round(t.total/60)} min · ${esc(t.tip)}</div>`:''}</div>${t.type==='run'?(pendingPlan?'<span class="chip on">prête</span>':'<button class="small acc" data-go="run">Préparer</button>'):(t.type==='renfo'||t.type==='mobilite')?`<button class="small acc" data-go="${t.type}">Commencer</button>`:''}</div>`;
-  box.innerHTML=`<div class="card"><div class="wtop"><div style="font-weight:500">Étape ${ps.st+1} sur ${STAGES.length} · ${esc(ps.stage.t)}</div></div>
+  pc.innerHTML=`<div class="wtop"><div><div class="lab">Programme · aujourd'hui</div><div style="font-weight:500">${esc(t.lab)}</div>${t.type==='run'?`<div class="lab">${Math.round(t.total/60)} min · ${esc(t.tip)}</div>`:''}<button class="small" data-day="0" style="margin-top:8px">Comment faire ?</button></div>${t.type==='run'?(pendingPlan?'<span class="chip on">prête</span>':'<button class="small acc" data-go="run">Préparer</button>'):(t.type==='renfo'||t.type==='mobilite')?`<button class="small acc" data-go="${t.type}">Commencer</button>`:''}</div>`;
+  box.innerHTML=(S.prog.seen?'':WELCOME)+`<div class="card"><div class="wtop"><div style="font-weight:500">Étape ${ps.st+1} sur ${STAGES.length} · ${esc(ps.stage.t)}</div></div>
     <div class="track" style="margin:10px 0"><div class="bar" style="width:${(ps.st*3+ps.cnt)/(STAGES.length*3)*100}%"></div></div>
     <div class="lab">${ps.st<STAGES.length-1?`Encore ${3-ps.cnt} séance${3-ps.cnt>1?'s':''} réussie${3-ps.cnt>1?'s':''} pour passer à : ${esc(nx.t)}`:'Dernière étape : continue à ce rythme, tu es prête pour un 10 km.'}</div>${ps.note?`<div class="lab" style="margin-top:6px;color:var(--acc)">${esc(ps.note)}</div>`:''}</div>
-    <h2>Les 7 prochains jours</h2><div class="card">${days.map((x,i)=>`<div class="day${i?'':' today'}"><div><b>${i===0?'Aujourd\'hui':i===1?'Demain':cap(new Date(x.d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}))}</b></div><div><span class="tag ${x.type==='run'?'':x.type==='done'?'':x.type}">${TAGS[x.type]}</span>${esc(x.lab)}${x.type==='run'?`<span class="lab">${Math.round(x.total/60)} min</span>`:''}</div></div>`).join('')}
+    <h2>Les 7 prochains jours</h2><div class="card">${days.map((x,i)=>`<div class="day${i?'':' today'}" data-day="${i}" role="button" tabindex="0"><div><b>${i===0?'Aujourd\'hui':i===1?'Demain':cap(new Date(x.d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}))}</b></div><div><span class="tag ${x.type==='run'?'':x.type==='done'?'':x.type}">${TAGS[x.type]}</span>${esc(x.lab)}${x.type==='run'?`<span class="lab">${Math.round(x.total/60)} min</span>`:''}</div><span class="chev">Détails ›</span></div>`).join('')}
     ${t.type==='run'||t.type==='renfo'||t.type==='mobilite'?`<div class="btns">${t.type==='run'?'<button class="small acc" data-go="run">Préparer la séance du jour</button>':`<button class="small acc" data-go="${t.type}">Commencer</button>`}</div>`:''}</div>
     <div class="card"><div class="row" style="border:0"><label for="pgRh2">Rythme</label><select id="pgRh2" style="width:auto"><option value="deux"${S.prog.rhythm==='deux'?' selected':''}>Tous les 2 jours</option><option value="jour"${S.prog.rhythm==='jour'?' selected':''}>Tous les jours</option></select></div>
-    <div class="btns"><button class="small" data-renfo="1">Renfo maintenant</button><button class="small" data-mobi="1">Mobilité maintenant</button><button class="small" data-stop="1">Arrêter le programme</button></div></div>`+HOW}
+    <div class="btns"><button class="small" data-renfo="1">Renfo maintenant</button><button class="small" data-mobi="1">Mobilité maintenant</button><button class="small" data-stop="1">Arrêter le programme</button></div></div>`+FAQH+HOW}
 const HOW=`<details><summary>Comment le programme s'adapte</summary><ul>
   <li><b>Progression</b> : une étape = 3 séances de course réussies (au moins 80 % de la séance, ressenti jusqu'à « Dur »). Les étapes 1 à 10 suivent le principe course/marche du programme Couch to 5K du NHS.</li>
   <li><b>Si c'est trop dur</b> : « À fond » ou séance écourtée ne comptent pas ; deux fois de suite, tu redescends d'une étape.</li>
@@ -791,25 +822,82 @@ const HOW=`<details><summary>Comment le programme s'adapte</summary><ul>
   <li><b>Renforcement 2 fois par semaine</b> : recommandé par l'OMS, et c'est la forme d'exercice qui réduit le plus les blessures sportives. Les étirements, eux, n'ont pas montré cet effet : la mobilité est là pour le bien-être.</li>
   <li><b>Douleur</b> : une douleur qui persiste ou qui fait boiter impose l'arrêt et, si elle dure, un avis médical.</li></ul>
   <div class="lab">Sources : <a href="https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan">NHS Couch to 5K</a> · <a href="https://vbn.aau.dk/da/publications/excessive-progression-in-weekly-running-distance-and-risk-of-runn">Nielsen 2014</a> · <a href="https://research.rug.nl/en/publications/no-effect-of-a-graded-training-program-on-the-number-of-running-r/">Buist 2008</a> · <a href="https://www.who.int/europe/news-room/fact-sheets/detail/physical-activity">OMS</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/24100287/">Lauersen 2014</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/30131332/">Lauersen 2018</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/23752040/">Muñoz 2014</a></div></details>`;
-const planClick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.start){const lv=+$('pgLevel').value;S.prog={start:Date.now()-60000,stage0:LEVELS[lv][1],rhythm:$('pgRhythm').value};save(SKEY,S);renderPlan();say('Programme démarré. Première séance prête quand tu veux.')}
+
+/* ---- accompagnement : fiches détaillées, bienvenue, questions fréquentes ---- */
+const KIND={rw:['Course et marche alternées',"Tu alternes de courtes périodes de course et de marche. C'est la méthode recommandée pour débuter : ton cœur, tes muscles et surtout tes tendons et tes os s'habituent petit à petit. La marche fait partie de l'entraînement : ce n'est pas tricher."],
+  seq:['Course et marche',"Un long passage de course, une pause en marchant, puis un deuxième passage. C'est la dernière marche avant de courir 20 minutes d'affilée."],
+  ct:['Course continue',"Tu cours sans t'arrêter, lentement. Le but n'est pas d'aller vite, mais de tenir le temps. Si tu dois marcher une minute, fais-le, puis repars."],
+  ez:['Footing facile',"Un « footing », c'est courir lentement, à une allure où tu peux discuter. C'est la base de tout l'entraînement : la plupart de tes séances seront comme ça."],
+  lg:['Sortie longue',"La séance la plus longue de l'étape, toujours lente, encore plus tranquille que d'habitude. C'est elle qui construit ton endurance."],
+  st:['Footing et lignes droites',"Un footing facile, puis 4 « lignes droites » : 20 secondes où tu accélères progressivement jusqu'à une allure rapide mais contrôlée, puis tu marches 1 minute. Ça rend la foulée plus efficace, sans te fatiguer."],
+  fk:['Changements de rythme',"Pendant le footing, quelques passages « un peu plus vite » : tu peux encore dire quelques mots, mais plus tenir une conversation. Jamais un sprint. Entre deux, tu reviens au footing facile."]};
+const CHECK=()=>`<h3>Avant de partir</h3><ul><li>Des baskets confortables : pas besoin qu'elles soient chères.</li><li>Téléphone chargé, dans le brassard, <b>pas en mode silencieux</b> et volume monté, pour entendre la voix.</li><li>Pas de gros repas dans les 2 heures avant. Un petit en-cas (banane, compote) c'est bien.</li><li>Un peu d'eau s'il fait chaud. Va aux toilettes avant de partir !</li>${S.cPhone?'<li>Préviens quelqu\'un avec le bouton « Prévenir » de l\'écran Course.</li>':''}</ul>`;
+function dayName(i,d){return i===0?'Aujourd\'hui':i===1?'Demain':cap(new Date(d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'}))}
+function exoList(list){return`<ol>${list.map(([n,d,e])=>`<li><b>${esc(n)}</b> : ${esc(d)}${e?`<div class="easy">${esc(e)}</div>`:''}</li>`).join('')}</ol>`}
+function openDay(i){const x=dayPlan(7)[i];if(!x)return;const when=dayName(i,x.d);let title=`${when} · ${x.lab}`,b='',act=null,yes='Compris';
+  if(x.type==='run'){const K=KIND[x.k]||KIND.ct,hr=S.age||S.hrmax?`<p>Repère cardio si tu portes ta montre : reste plutôt sous <b>${Math.round(fcMax()*0.8)} bpm</b>.</p>`:'';
+    title=`${when} · ${K[0]}`;
+    b=`<h3>C'est quoi ?</h3><p>${K[1]}</p>
+      <h3>Le déroulé (${Math.round(x.total/60)} min en tout)</h3><ol><li>5 min de <b>marche rapide</b> pour t'échauffer.</li><li>${esc(x.lab)}.</li><li>5 min de <b>marche tranquille</b> pour récupérer.</li></ol>
+      <h3>À quelle allure ?</h3><p><b>Le test de la parole</b> : tu dois pouvoir dire une phrase entière sans chercher ton souffle. Sinon, ralentis, même jusqu'à trottiner très lentement. Au début, courir lentement est exactement ce qui fait progresser.</p>${hr}
+      <h3>Pendant la séance</h3><p>Pas besoin de regarder l'écran : la voix t'annonce quand courir et quand marcher, le temps qui reste, et te donne des conseils. Ta musique peut continuer.</p>
+      <h3>Elle est réussie si…</h3><p>Tu vas au bout, au moins 80 % du temps prévu. Si tu dois marcher pendant une course, ce n'est pas grave : laisse tourner le chrono. Après, dis comment tu t'es sentie, ça règle la suite.</p>`+CHECK();
+    if(i===0){yes='Préparer cette séance';act=()=>prepareRun(x)}}
+  else if(x.type==='renfo'){const st=S.prog?progState().st:0,rounds=st<8?2:3;title=`${when} · Renforcement`;
+    b=`<h3>Pourquoi ?</h3><p>Des muscles plus solides encaissent mieux les chocs de la course. Le renforcement est l'exercice qui protège le plus des blessures : c'est recommandé 2 fois par semaine.</p>
+      ${x.opt?'<p><b>« Conseillé »</b> veut dire facultatif : si tu es fatiguée, un jour de repos est très bien aussi.</p>':''}
+      <h3>Comment ça se passe</h3><p>${RENFO.length} exercices sans matériel, ${rounds} tours. Chaque exercice dure 40 secondes, puis 20 secondes de repos. La voix et l'écran t'expliquent chaque mouvement. Il te faut juste un tapis ou une serviette.</p>
+      <h3>Les exercices</h3>${exoList(RENFO)}<p class="easy">Fais-les lentement et proprement plutôt que vite. Une gêne musculaire est normale, une douleur dans une articulation non : passe à l'exercice suivant.</p>`;
+    yes=i===0?'Commencer':'Essayer maintenant';act=()=>startWork('renfo')}
+  else if(x.type==='mobilite'){title=`${when} · Mobilité`;
+    b=`<h3>Pourquoi ?</h3><p>8 minutes de mouvements doux pour délier le corps et se sentir bien. Ce n'est pas obligatoire pour progresser, c'est un moment pour toi.</p><h3>Les mouvements</h3>${exoList(MOBI)}<p class="easy">Étire doucement, sans jamais avoir mal, et respire calmement.</p>`;
+    yes=i===0?'Commencer':'Essayer maintenant';act=()=>startWork('mobilite')}
+  else if(x.type==='repos'){title=`${when} · Repos`;
+    b=`<h3>Pourquoi un jour sans courir ?</h3><p>C'est pendant le repos que ton corps répare et renforce ce que tu as travaillé. Sans repos, on progresse moins et on se blesse plus.</p><h3>Ce que tu peux faire</h3><ul><li>Rien du tout, c'est parfait.</li><li>Marcher, faire du vélo tranquille, nager : très bien si tu en as envie.</li><li>Bien dormir et boire de l'eau : c'est aussi de l'entraînement.</li></ul><p>Pas de course aujourd'hui, même si tu te sens en forme : garde l'énergie pour la prochaine séance.</p>`}
+  else{const nx=dayPlan(7).find((y,j)=>j>0&&y.type!=='repos');title='Aujourd\'hui · Fait !';
+    b=`<p>Bravo, c'est fait pour aujourd'hui.</p><h3>Pour bien récupérer</h3><ul><li>Bois de l'eau et mange un vrai repas dans les heures qui suivent.</li><li>Des courbatures demain ou après-demain ? C'est normal au début, elles passent en 2 ou 3 jours. Marcher aide.</li></ul>${nx?`<h3>Ensuite</h3><p>${esc(dayName(dayPlan(7).indexOf(nx),nx.d))} : ${esc(nx.lab)}.</p>`:''}`}
+  ask(title,act||(()=>{}),{body:`<div class="info">${b}</div>`,yes,no:'Fermer',noBtn:!!act})}
+const WELCOME=`<div class="card welcome"><div style="font-weight:500">Bienvenue dans ton programme</div><ol>
+  <li>Chaque jour, regarde ici ou sur l'écran Course ce qui est prévu : course, renforcement ou repos.</li>
+  <li><b>Touche un jour</b> pour savoir exactement quoi faire, comment et pourquoi.</li>
+  <li>Le jour d'une course : « Préparer », puis « Démarrer ». Mets le téléphone dans le brassard : la voix te dit quand courir, quand marcher, et t'encourage.</li>
+  <li>À la fin, appuie sur Terminer et dis comment tu t'es sentie. Le programme s'adapte : il avance quand c'est facile, attend quand c'est dur.</li></ol>
+  <p class="lab">La règle d'or : cours lentement, assez pour pouvoir parler. Les questions de débutante sont en bas de cette page.</p><div class="btns"><button class="small acc" data-seen="1">C'est compris</button></div></div>`;
+const FAQ=[['Je suis essoufflée très vite, c\'est normal ?',"Oui, au début presque tout le monde part trop vite. Ralentis jusqu'à pouvoir parler, même si ça te paraît ridiculement lent. Si ça ne suffit pas, marche 30 secondes puis repars. En quelques semaines, la même allure deviendra facile."],
+  ['J\'ai un point de côté',"Ralentis ou marche, expire longuement par la bouche et appuie doucement sur l'endroit qui fait mal. Il passe en quelques minutes. Il arrive plus souvent quand on a mangé ou bu beaucoup juste avant de courir."],
+  ['J\'ai des courbatures',"C'est normal les premières semaines : elles apparaissent le lendemain ou le surlendemain et passent en 2 à 3 jours. Marcher et bouger doucement aide. Tu peux courir avec de petites courbatures, en allant doucement."],
+  ['J\'ai mal : quand faut-il s\'arrêter ?',"Arrête-toi si la douleur est vive ou précise (un point qui fait mal quand tu appuies), si elle augmente en courant, si elle te fait boiter, s'il y a un gonflement, ou si elle est encore là au repos plusieurs jours après. Dans ces cas, ne cours pas et demande un avis médical. Le programme reprendra tout seul à la bonne étape."],
+  ['Je n\'ai pas réussi ma séance',"Ce n'est pas grave du tout. Termine la course, indique ton ressenti : la séance sera simplement refaite. Deux séances trop dures d'affilée et le programme redescend d'une étape pour toi."],
+  ['Quelles chaussures choisir ?',"Choisis la paire dans laquelle tu te sens le mieux en essayant plusieurs en magasin : le confort est le meilleur critère. Pas besoin de modèle cher. Évite juste les chaussures plates de ville."],
+  ['Comment respirer ?',"Il n'y a pas de technique à apprendre : respire par le nez et la bouche, au rythme qui vient. Si tu ne peux plus parler, c'est le signe qu'il faut ralentir."],
+  ['Que manger, que boire ?',"Pas de gros repas dans les 2 heures avant. Un petit en-cas une heure avant si tu as faim. Pour moins de 45 minutes, pas besoin d'emporter d'eau sauf s'il fait chaud : bois normalement dans la journée."],
+  ['Quand courir dans la journée ?',"Quand ça te convient : le meilleur moment est celui où tu iras vraiment. La météo de l'écran Course t'indique le créneau le plus agréable et l'heure du coucher du soleil."],
+  ['Je n\'ai pas envie aujourd\'hui',"Fixe-toi juste de faire l'échauffement en marchant 5 minutes : souvent, l'envie vient une fois dehors. Et si vraiment ce n'est pas le jour, repousse à demain : le programme s'adapte."],
+  ['Combien de temps pour courir 30 minutes ?',"En partant de zéro, environ 9 à 10 semaines avec 3 séances par semaine. Si ça te prend plus longtemps, c'est très bien aussi : l'important est de continuer sans te blesser."]];
+const FAQH=`<h2>Questions de débutante</h2><div class="card faq">${FAQ.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
+
+const planClick=e=>{const dd=e.target.closest('[data-day]');if(dd&&!e.target.closest('[data-go]')){openDay(+dd.dataset.day);return}
+  const b=e.target.closest('button');if(!b)return;if(b.dataset.seen){S.prog.seen=1;save(SKEY,S);renderPlan();return}
+  if(b.dataset.start){const lv=+$('pgLevel').value;S.prog={start:Date.now()-60000,stage0:LEVELS[lv][1],rhythm:$('pgRhythm').value};save(SKEY,S);renderPlan();say('Programme démarré. Je t\'explique tout sur cet écran.')}
   if(b.dataset.stop)ask('Arrêter le programme ? Tes courses restent dans l\'historique.',()=>{S.prog=null;pendingPlan=null;save(SKEY,S);renderPlan()});
-  if(b.dataset.go==='run'){const t=dayPlan(1)[0];if(t.type==='run')prepareRun(t)}
+  if(b.dataset.go==='run'){const t=dayPlan(1)[0];if(t.type==='run')openDay(0)}
   if(b.dataset.go==='renfo'||b.dataset.renfo)startWork('renfo');if(b.dataset.go==='mobilite'||b.dataset.mobi)startWork('mobilite')};
-$('planBox').onclick=planClick;$('planCard').onclick=planClick;
+$('planBox').onclick=planClick;$('planBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.day)openDay(+e.target.dataset.day)});$('planCard').onclick=planClick;
 $('planBox').addEventListener('change',e=>{if(e.target.id==='pgRh2'){S.prog.rhythm=e.target.value;save(SKEY,S);renderPlan()}});
 
 /* ---- séance guidée : renforcement / mobilité ---- */
 let W=null;
 function startWork(type){const st=S.prog?progState().st:0,list=type==='renfo'?RENFO:MOBI,rounds=type==='renfo'?(st<8?2:3):1,on=type==='renfo'?40:45,off=type==='renfo'?20:10,steps=[];
-  for(let r=1;r<=rounds;r++)list.forEach(([n,d],i)=>{steps.push({n,d,s:on,work:1,round:r});if(!(r===rounds&&i===list.length-1))steps.push({n:'Repos',d:`Ensuite : ${(list[i+1]||list[0])[0]}`,s:off,work:0})});
+  steps.push({n:'Prépare-toi',d:`Installe-toi sur un tapis ou une serviette. Premier exercice : ${list[0][0]}. ${list[0][1]}`,e:list[0][2]||'',s:15,work:0,prep:1});
+  for(let r=1;r<=rounds;r++)list.forEach(([n,d,e],i)=>{steps.push({n,d,e:e||'',s:on,work:1,round:r});if(!(r===rounds&&i===list.length-1)){const nx=list[i+1]||list[0];steps.push({n:'Repos',d:`Ensuite : ${nx[0]}. ${nx[1]}`,e:'',s:off,work:0})}});
   W={type,steps,i:-1,left:0,paused:false,title:(type==='renfo'?'Renforcement':'Mobilité')+(rounds>1?` · ${rounds} tours`:''),total:steps.reduce((a,x)=>a+x.s,0),done:0};
-  unlockAudio();wake();show('work');$('wTitle').textContent=W.title;say(type==='renfo'?'Séance de renforcement. On y va.':'Séance de mobilité. Prends ton temps.');nextStep();clearInterval(W.t);W.last=Date.now();W.t=setInterval(workTick,250)}
-function nextStep(){W.i++;if(W.i>=W.steps.length)return endWork(true);const x=W.steps[W.i];W.left=x.s;W.said10=false;
-  $('wName').textContent=x.n;$('wDesc').textContent=x.d;$('wState').textContent=x.work?(x.round?`Tour ${x.round}`:''):'Récupère';
-  const nx=W.steps.slice(W.i+1).find(y=>y.work);$('wNext').textContent=nx?`À suivre : ${nx.n}`:'Dernier exercice !';say(x.work?`${x.n}. ${x.d}`:'Repos.')}
+  unlockAudio();wake();show('work');$('wTitle').textContent=W.title;say(type==='renfo'?`Séance de renforcement : ${list.length} exercices de ${on} secondes, ${rounds} tours. Fais-les à ton rythme, la qualité compte plus que la vitesse. Si c'est trop dur, prends la version plus facile affichée à l'écran.`:'Séance de mobilité. Des mouvements doux, sans forcer. Respire calmement.');setTimeout(()=>W&&W.i<0&&nextStep(),50);clearInterval(W.t);W.last=Date.now();W.t=setInterval(workTick,250)}
+function nextStep(){W.i++;if(W.i>=W.steps.length)return endWork(true);const x=W.steps[W.i];W.left=x.s;W.said10=false;W.saidHalf=false;
+  $('wName').textContent=x.n;$('wDesc').textContent=x.d;$('wEasy').textContent=x.e||'';$('wState').textContent=x.work?(x.round?`Tour ${x.round}`:''):x.prep?'On commence dans un instant':'Récupère';
+  const nx=W.steps.slice(W.i+1).find(y=>y.work);$('wNext').textContent=nx?`À suivre : ${nx.n}`:'Dernier exercice !';if(x.prep)return;say(x.work?(x.round>1?`${x.n}. ${x.d.split('. ')[0]}.`:`${x.n}. ${x.d}`):`Repos. ${x.d.replace('Ensuite : ','Ensuite, ').split('. ')[0]}.`)}
 function workTick(){if(!W||W.paused){if(W)W.last=Date.now();return}const now=Date.now(),dt=(now-W.last)/1000;W.last=now;W.left-=dt;W.done+=dt;
   const x=W.steps[W.i];if(x.work&&!W.said10&&W.left<=10&&x.s>20){W.said10=true;say('Plus que 10 secondes.')}
+  if(x.work&&/à la moitié/.test(x.d)&&!W.saidHalf&&W.left<=x.s/2){W.saidHalf=true;say('Change de côté.')}
   if(W.left<=0)return nextStep();$('wTime').textContent=fmtT(Math.ceil(W.left));$('wBar').style.width=Math.min(100,W.done/W.total*100)+'%'}
 function endWork(full){clearInterval(W.t);try{lock&&lock.release()}catch(e){}lock=null;
   if(full||W.done>W.total*0.6){SESS.push({t:Date.now(),type:W.type});if(SESS.length>400)SESS=SESS.slice(-400);save('foulee.sess',SESS)}
@@ -919,7 +1007,7 @@ function openDetail(id){cur=runs.find(r=>r.id===id);if(!cur)return;show('detail'
   $('dLapsBox').style.display=cur.laps&&cur.laps.length?'block':'none';
   if(cur.laps&&cur.laps.length)$('dLaps').innerHTML='<tr><th>Tour</th><th>Distance</th><th>Temps</th><th>Allure</th></tr>'+cur.laps.map((l,i)=>`<tr><td>${i+1}</td><td>${fmtK(l.d)} km</td><td>${fmtT(l.t)}</td><td>${fmtP(l.t/(l.d/1000))}</td></tr>`).join('');
   for(const b of $('dFeel').children)b.classList.toggle('on',+b.dataset.f===cur.feel);$('dNote').value=cur.note||'';
-  $('dProg').style.display=cur.prog!=null?'block':'none';if(cur.prog!=null)$('dProgTxt').textContent=`${cur.progLab||''} · ${cur.progOk?'validée':'écourtée'}. Indique ton ressenti juste en dessous : il ajuste la suite du programme.`;
+  $('dProg').style.display=cur.prog!=null?'block':'none';if(cur.prog!=null){const nx=S.prog?dayPlan(7).find((y,j)=>j>0&&y.type!=='repos'):null;$('dProgTxt').innerHTML=`${esc(cur.progLab||'')} · <b>${cur.progOk?'validée':'écourtée'}</b>. ${cur.progOk?'Bravo !':'Elle sera refaite, sans souci.'}<br>Indique ton ressenti juste en dessous : il ajuste la suite du programme.<br><br><b>Pour récupérer</b> : marche quelques minutes, bois de l'eau et mange dans les heures qui suivent. Des courbatures demain, c'est normal au début.${nx?`<br><br><b>Ensuite</b> : ${esc(dayName(dayPlan(7).indexOf(nx),nx.d))}, ${esc(nx.lab)}.`:''}`}
   $('dShoeRow').style.display=SH.list.length?'flex':'none';$('dShoe').innerHTML='<option value="">Aucune</option>'+SH.list.map(sh=>`<option value="${sh.id}"${cur.shoe===sh.id?' selected':''}>${esc(sh.name)}</option>`).join('');
   $('bSafe').style.display=S.cPhone&&cur===runs[0]&&Date.now()-cur.start<4*3600e3?'':'none';
   $('dHrBox').style.display=cur.hr?'block':'none';
