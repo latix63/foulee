@@ -303,10 +303,15 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <div class="note" id="pInfo" style="color:var(--ink)"></div>
   <h2>Course</h2>
   <div class="row"><label for="sVoice">Annonces vocales</label><input type="checkbox" id="sVoice"></div>
-  <div class="row"><label for="sVoiceSel">Voix</label><select id="sVoiceSel" style="width:auto;max-width:62%"></select></div>
-  <div class="row"><label for="sRate">Vitesse de la voix</label><input type="range" id="sRate" min="0.8" max="1.2" step="0.05" style="max-width:45%"></div>
+  <div class="row"><label for="sVoiceMode">Voix</label><select id="sVoiceMode" style="width:auto;max-width:62%"><option value="clips">Voix Foulée (garde ta musique)</option><option value="system">Voix de l'iPhone (coupe la musique)</option></select></div>
+  <div class="row clipOnly"><label for="sVol">Volume de la voix<div class="lab">Plus fort pour passer par-dessus la musique</div></label><select id="sVol" style="width:auto"><option value="0">Normal</option><option value="1">Fort</option><option value="2">Très fort</option></select></div>
+  <div class="row clipOnly"><label for="sDuck">Baisser la musique quand la voix parle<div class="lab">À essayer : selon l'iPhone, ça peut aussi la mettre en pause</div></label><input type="checkbox" id="sDuck"></div>
+  <div class="row sysOnly"><label for="sVoiceSel">Voix de l'iPhone</label><select id="sVoiceSel" style="width:auto;max-width:62%"></select></div>
+  <div class="row sysOnly"><label for="sRate">Vitesse de la voix</label><input type="range" id="sRate" min="0.8" max="1.2" step="0.05" style="max-width:45%"></div>
   <div class="btns" style="margin:10px 0"><button class="small acc" id="bVoiceTest" type="button">Tester la voix</button></div>
-  <div class="note" id="voiceTip" style="display:none;color:var(--ink)">Ton iPhone n'a que des voix basiques. Pour une voix bien plus naturelle et gratuite : Réglages de l'iPhone › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix marquée « Premium » ou « Améliorée ». Rouvre ensuite Foulée et choisis-la ici.</div>
+  <div class="note" style="color:var(--ink)">Pour tester : lance ta musique, puis touche « Tester la voix ». Désactive le <b>mode silencieux</b> de l'iPhone (le bouton sur le côté) : en mode silencieux, la voix Foulée est muette.</div>
+  <div class="lab" id="voiceState" style="margin:6px 0 10px"></div>
+  <div class="note sysOnly" id="voiceTip" style="display:none;color:var(--ink)">Ton iPhone n'a que des voix basiques. Pour une voix bien plus naturelle et gratuite : Réglages de l'iPhone › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix marquée « Premium » ou « Améliorée ». Rouvre ensuite Foulée et choisis-la ici.</div>
   <div class="row"><label for="sBeeps">Bips sonores<div class="lab">Désactivés par défaut : ils peuvent interrompre ta musique</div></label><input type="checkbox" id="sBeeps"></div>
   <div class="row"><label for="sEvery">Annonce tous les (km)</label><select id="sEvery"><option>0.5</option><option>1</option><option>2</option></select></div>
   <div class="row"><label for="sGuide">Guidage sur parcours</label><input type="checkbox" id="sGuide"></div>
@@ -373,9 +378,13 @@ const avgPace=()=>{const r=runs.slice(0,10).filter(r=>r.dist>1000);const d=r.red
 const fetchJSON=async(u,ms=12000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}};
 
 /* =================== son, voix, vibration =================== */
-/* ---- voix : la plus naturelle installée, sans couper la musique ---- */
-// iOS : session audio « ambient » = nos sons se mélangent à la musique au lieu de l'arrêter
-try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+/* ---- voix ----
+   Sur iPhone, la synthèse vocale de Safari prend tout le son et coupe la musique.
+   Par défaut, Foulée joue donc des phrases enregistrées à l'avance (dossier voice/) via Web Audio,
+   dans une session audio « ambient » qui se mélange à la musique. La voix de l'iPhone reste en option. */
+const sysMode=()=>S.voiceMode==='system';
+function setSession(){try{if(navigator.audioSession)navigator.audioSession.type=sysMode()?'auto':S.duck?'transient':'ambient'}catch(e){}}
+setSession();
 let navTill=0,VOICE=null,keep=[]; // keep : iOS oublie parfois les phrases non référencées et ne les dit pas
 const BAD=/eddy|flo|grand|reed|rocko|sandy|shelley|jacques|bad news|bells|boing|bubbles|cellos|good news|organ|trinoids|whisper|wobble|zarvox|albert|bahh|fred|junior|ralph|kathy|superstar/i;
 function voiceScore(v){const n=(v.name+' '+v.voiceURI).toLowerCase();return(/premium/.test(n)?40:/enhanced|amélior|ameliore|neural|natural/.test(n)?30:0)+(/fr-fr|fr_fr/i.test(v.lang)?5:0)+(v.localService?1:0)-(BAD.test(v.name)?50:0)-(/compact|eloquence/.test(n)?10:0)}
@@ -384,17 +393,51 @@ function pickVoice(){const vs=frVoices();VOICE=vs.find(v=>v.voiceURI===S.voiceUR
 const vLabel=v=>`${v.name.replace(/\s*\((premium|enhanced|améliorée)\)/i,'')}${/premium/i.test(v.name+v.voiceURI)?' · premium':/enhanced|amélior/i.test(v.name+v.voiceURI)?' · améliorée':' · standard'}${/fr-CA/i.test(v.lang)?' (Canada)':''}`;
 function fillVoices(){const sel=document.getElementById('sVoiceSel');if(!sel)return;const vs=frVoices();
   sel.innerHTML=vs.length?vs.map(v=>`<option value="${esc(v.voiceURI)}"${VOICE&&v.voiceURI===VOICE.voiceURI?' selected':''}>${esc(vLabel(v))}</option>`).join(''):'<option value="">Voix du système</option>';
-  const good=vs.some(v=>voiceScore(v)>=30);document.getElementById('voiceTip').style.display=good?'none':'block'}
+  const good=vs.some(v=>voiceScore(v)>=30);document.getElementById('voiceTip').style.display=good||!sysMode()?'none':'block'}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.addEventListener?.('voiceschanged',pickVoice);setTimeout(pickVoice,800)}
 function utter(t){const u=new SpeechSynthesisUtterance(t);if(VOICE)u.voice=VOICE;u.lang=VOICE?VOICE.lang:'fr-FR';u.rate=S.rate||1;u.pitch=1;u.volume=1;keep.push(u);if(keep.length>8)keep.shift();u.onend=u.onerror=()=>{keep=keep.filter(x=>x!==u)};return u}
-const say=(t,nav)=>{if(!S.voice||!t||!('speechSynthesis' in window))return;try{const u=utter(t),S2=speechSynthesis;
-  if(nav){const busy=Date.now()<navTill;navTill=Math.max(Date.now(),navTill)+t.length*85+900;if(busy){S2.speak(u);return}if(S.beeps)beep();if(S2.speaking||S2.pending)S2.cancel();setTimeout(()=>S2.speak(u),S.beeps?250:80)}
-  else if(Date.now()<navTill||!S2.speaking)S2.speak(u);else{S2.cancel();setTimeout(()=>S2.speak(u),80)}}catch(e){}};
-const unlockAudio=()=>{try{if(S.voice){const u=utter(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}if(S.beeps)beep(1)}; // iOS : la voix doit être « débloquée » par un geste
+function sysSay(t,nav){if(!('speechSynthesis' in window))return;try{const u=utter(t),S2=speechSynthesis;
+  if(nav){const busy=Date.now()<navTill;navTill=Math.max(Date.now(),navTill)+t.length*85+900;if(busy){S2.speak(u);return}if(S2.speaking||S2.pending)S2.cancel();setTimeout(()=>S2.speak(u),80)}
+  else if(Date.now()<navTill||!S2.speaking)S2.speak(u);else{S2.cancel();setTimeout(()=>S2.speak(u),80)}}catch(e){}}
+/* voix enregistrée : bibliothèque voice/lib.json = texte normalisé → fichier ; nombres « #172 », féminin « #f21 » */
+const VDIR='voice/',VCACHE='foulee-voix';let VL=null,vLoading=null,actx=null,vGain=null,vCur=null,vQ=[],vRun=false;const vBuf=new Map();
+const vNorm=t=>t.toLowerCase().replace(/[’`]/g,"'").replace(/\s+/g,' ').replace(/^[\s.,;:!?…«»"-]+|[\s.,;:!?…«»"-]+$/g,'');
+function vLoad(){return vLoading||(vLoading=fetch(VDIR+'lib.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{VL=j;setTimeout(vPrefetch,4000);return j}).catch(()=>{vLoading=null;return null}))}
+function vCtx(){if(!actx){setSession();const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;actx=new AC();const comp=actx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=4;vGain=actx.createGain();vGain.connect(comp).connect(actx.destination)}
+  vGain.gain.value=[1,1.7,2.6][S.vol|0]||1;if(actx.state!=='running')actx.resume().catch(()=>{});return actx}
+async function vFetch(u){let r;try{const c=await caches.open(VCACHE);r=await c.match(u);if(!r){r=await fetch(u);if(r.ok)await c.put(u,r.clone())}}catch(e){r=await fetch(u)}if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}
+async function vGet(id){if(vBuf.has(id))return vBuf.get(id);const ab=await vFetch(VDIR+'c/'+id+'.mp3');const b=await new Promise((ok,ko)=>vCtx().decodeAudioData(ab,ok,ko));vBuf.set(id,b);if(vBuf.size>200)vBuf.delete(vBuf.keys().next().value);return b}
+function vPlan(text){const K=VL&&VL.k;if(!K)return null;const out=[];
+  for(const sen of text.match(/[^.!?…]+[.!?…]*/g)||[]){const n=vNorm(sen);if(!n)continue;if(K[n]){out.push({id:K[n],g:.28});continue}
+    for(const cl of sen.split(/,\s+|\s+:\s+|\s*;\s+/)){const c=vNorm(cl);if(!c)continue;if(K[c]){out.push({id:K[c],g:.12});continue}
+      const parts=c.split(/(\d+)/);for(let i=0;i<parts.length;i++){const x=parts[i].trim();if(!x)continue;let id;
+        if(i%2){const v=+x,nx=(parts[i+1]||'').trim(),fem=/^(minute|seconde|heure)/.test(nx)&&v%10===1&&v%100!==11&&v<100;id=(fem&&K['#f'+v])||K['#'+v]}else id=K[vNorm(x)];
+        if(!id){(window.__vmiss||(window.__vmiss=[])).push(i%2?'#'+x:vNorm(x));return null}out.push({id,g:.03})}
+      out[out.length-1].g=.12}
+    out[out.length-1].g=.28}
+  return out}
+function vStop(){const c=vCur;vCur=null;if(c){clearTimeout(c.tm);c.srcs.forEach(x=>{try{x.stop()}catch(e){}});c.done()}}
+async function vPlay(it){const plan=vPlan(it.t);if(!plan)return false;const bufs=await Promise.all(plan.map(x=>vGet(x.id)));const c=vCtx();
+  if(!c)return false;if(c.state!=='running'){try{await c.resume()}catch(e){}}
+  return new Promise(done=>{let t=c.currentTime+.05;const srcs=bufs.map((b,i)=>{const s=c.createBufferSource();s.buffer=b;s.connect(vGain);s.start(t);t+=b.duration+plan[i].g;return s});
+    vCur={srcs,nav:it.nav,done:()=>done(true),end:t};vCur.tm=setTimeout(()=>{vCur=null;done(true)},(t-c.currentTime)*1000)})}
+async function vPump(){if(vRun)return;vRun=true;try{if(!VL)await vLoad();while(vQ.length){const it=vQ.shift();let ok=false;try{ok=await vPlay(it)}catch(e){ok=false}
+  if(!ok&&S.voiceFallback!==false)sysSay(it.t,it.nav)}}finally{vRun=false}}
+const say=(t,nav)=>{if(!S.voice||!t)return;window.__sayHook&&window.__sayHook(t,nav);if(sysMode())return sysSay(t,nav);
+  const navOn=vCur&&vCur.nav;
+  if(navOn)vQ.push({t,nav}); // une consigne de guidage en cours n'est jamais coupée : on attend
+  else{vQ=nav?vQ.filter(x=>x.nav):[];vStop();if(nav)vQ.unshift({t,nav});else vQ.push({t,nav})} // le reste remplace ce qui se dit
+  vPump()};
+async function vPrefetch(){if(!VL||!('caches' in window)||localStorage.getItem('foulee.vcache')===VL.v)return;const ids=[...new Set(Object.values(VL.k))];let i=0,n=0;
+  try{const c=await caches.open(VCACHE);const w=async()=>{while(i<ids.length){const u=VDIR+'c/'+ids[i++]+'.mp3';if(!(await c.match(u))){const r=await fetch(u);if(r.ok){await c.put(u,r);n++}}}};
+    await Promise.all([w(),w(),w(),w()]);localStorage.setItem('foulee.vcache',VL.v);renderVoiceState()}catch(e){}}
+function renderVoiceState(){const el=document.getElementById('voiceState');if(!el)return;el.textContent=sysMode()?'Voix de l\'iPhone : elle coupe ou met en pause la musique pendant qu\'elle parle.':localStorage.getItem('foulee.vcache')===(VL&&VL.v)?'Voix Foulée téléchargée : elle marche aussi sans réseau.':'Voix Foulée : téléchargement en cours, garde l\'appli ouverte un moment avec du réseau.'}
+vLoad();
+const unlockAudio=()=>{if(sysMode()){try{if(S.voice){const u=utter(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}}else{try{const c=vCtx();if(c){const b=c.createBuffer(1,1,22050),x=c.createBufferSource();x.buffer=b;x.connect(c.destination);x.start()}}catch(e){}vLoad()}if(S.beeps)beep(1)}; // iOS : le son doit être « débloqué » par un geste
 const paceWords=s=>{s=Math.round(s);const m=Math.floor(s/60),x=s%60;return `${m} minute${m>1?'s':''}${x?' '+x:''}`};
 const timeWords=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return [h?h+' heure'+(h>1?'s':''):'',m?m+' minute'+(m>1?'s':''):'',x&&!h?x+' seconde'+(x>1?'s':''):''].filter(Boolean).join(' ')||'0 seconde'};
 const kmWords=m=>{if(m<1000)return `${Math.round(m/10)*10} mètres`;const k=m/1000;return (Number.isInteger(+k.toFixed(2))?String(Math.round(k)):k.toFixed(1).replace('.',' virgule '))+' kilomètre'+(k>=2?'s':'')};
-function beep(silent){if(!S.beeps)return;try{const c=beep.c||(beep.c=new (window.AudioContext||window.webkitAudioContext)());if(c.state==='suspended')c.resume();const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=silent?0.0001:.15;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.18)}catch(e){}}
+function beep(silent){if(!S.beeps)return;try{const c=vCtx();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=silent?0.0001:.15;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.18)}catch(e){}}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 let lock=null;const wake=async()=>{try{if('wakeLock' in navigator)lock=await navigator.wakeLock.request('screen')}catch(e){}};
 
@@ -441,7 +484,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* =================== itinéraires (OSRM piéton) =================== */
 const MOD={left:'à gauche',right:'à droite','slight left':'légèrement à gauche','slight right':'légèrement à droite','sharp left':'franchement à gauche','sharp right':'franchement à droite'};
 function turnText(st){const m=st.maneuver,t=m.type,mod=m.modifier,nm=st.name?` sur ${st.name}`:'';
-  if(t==='roundabout'||t==='rotary')return{d:'round',t:`Au rond-point, prends la ${m.exit===1?'première':m.exit?m.exit+'e':'prochaine'} sortie${nm}`};
+  if(t==='roundabout'||t==='rotary')return{d:'round',t:`Au rond-point, prends la ${['prochaine','première','deuxième','troisième','quatrième','cinquième','sixième','septième','huitième'][m.exit|0]||'prochaine'} sortie${nm}`};
   if(['depart','arrive','new name'].includes(t))return null;
   if(mod==='uturn')return{d:'uturn',t:'Fais demi-tour'};
   if(!mod||mod==='straight'||(t==='continue'&&mod&&mod.startsWith('slight')))return null;
@@ -616,7 +659,7 @@ function geoTurns(pts,cum,minA){ // virages déduits de la forme du tracé (trac
 function prepRoute(r){const pts=r.pts,cum=cumul(pts);let k=0;let turns=(r.turns||[]).map(t=>{let bi=k,bd=Infinity;for(let i=k;i<Math.min(pts.length,k+400);i++){const d=hav(pts[i],t.p);if(d<bd){bd=d;bi=i}}k=bi;return{...t,i:bi}});
   const geo=geoTurns(pts,cum,turns.length?100:40).filter(g=>!turns.some(t=>Math.abs(cum[t.i]-cum[g.i])<40));turns=turns.concat(geo).sort((a,b)=>a.i-b.i);
   return{name:r.name,pts,cum,total:cum[cum.length-1],turns,ti:0,idx:0,at:0,off:0,isOff:false,offSaid:0,wrong:0,wrongSaid:0,done:false,near:false,annFar:-1,heading:null,prev:null}}
-const lc=t=>t.charAt(0).toLowerCase()+t.slice(1);
+const lc=t=>t.charAt(0).toLowerCase()+t.slice(1),spk=t=>lc(t.t).replace(/ sur .*$/,''); // le nom de rue reste à l'écran, pas dans la voix
 function guide(pt){const g=R.route;if(!g)return;let bi=g.idx,bd=Infinity,bt=0;const now=Date.now();
   if(g.prev&&hav(g.prev,pt)>6){g.heading=brg(g.prev,pt);g.prev=pt}else if(!g.prev)g.prev=pt;
   const cap=g.at+Math.max(0,R.dist-(g.ran??0))+60;g.ran=R.dist; // on ne peut pas avancer sur le tracé plus vite qu'on ne court
@@ -636,7 +679,7 @@ function guide(pt){const g=R.route;if(!g)return;let bi=g.idx,bd=Infinity,bt=0;co
       if(Math.abs(angD(g.heading,seg))<40&&g.cum[bi2]>g.at){g.idx=bi2;g.at=g.cum[bi2];g.ran=R.dist;g.off=0;return}}
     g.off++;if(g.off>=3&&now-g.offSaid>45000){const A=g.pts[bi],B=g.pts[bi+1],P=[A[0]+(B[0]-A[0])*bt,A[1]+(B[1]-A[1])*bt];
       let where='';if(g.heading!=null){const rel=angD(g.heading,brg(pt,P));where=Math.abs(rel)<40?'devant toi':Math.abs(rel)>140?'derrière toi':rel<0?'sur ta gauche':'sur ta droite'}
-      say(`Tu t'écartes du parcours. Il est à ${Math.max(10,Math.round(bd/10)*10)} mètres ${where}.`,true);buzz([500,200,500]);g.offSaid=now;g.isOff=true}return}
+      say(`Tu t'écartes du parcours. Il est à ${Math.max(10,Math.round(bd/10)*10)} mètres${where?' '+where:''}.`,true);buzz([500,200,500]);g.offSaid=now;g.isOff=true}return}
   if(bd<25){if(g.isOff){say('C\'est bon, tu es de nouveau sur le parcours.',true);g.isOff=false}g.off=0}
   // mauvais sens
   if(bd<30&&g.heading!=null&&R.recent.length>2){const seg=brg(g.pts[bi],g.pts[bi+1]);if(Math.abs(angD(g.heading,seg))>140)g.wrong++;else g.wrong=0;
@@ -645,9 +688,9 @@ function guide(pt){const g=R.route;if(!g)return;let bi=g.idx,bd=Infinity,bt=0;co
   while(g.ti<g.turns.length&&g.cum[g.turns[g.ti].i]<g.at-15)g.ti++;
   const nt=g.turns[g.ti];
   if(nt){const d=g.cum[nt.i]-g.at;
-    if(d<=160&&d>70&&g.annFar!==g.ti){say(`Dans ${Math.round(d/10)*10} mètres, ${lc(nt.t)}.`,true);g.annFar=g.ti}
-    else if(d<=25){const nx=g.turns[g.ti+1],then=nx&&g.cum[nx.i]-g.cum[nt.i]<70?`, puis ${lc(nx.t)}`:'';
-      say(nt.d==='uturn'?`Fais demi-tour maintenant${then}.`:`Maintenant, ${lc(nt.t)}${then}.`,true);buzz(250);g.ti++}}
+    if(d<=160&&d>70&&g.annFar!==g.ti){say(`Dans ${Math.round(d/10)*10} mètres, ${spk(nt)}.`,true);g.annFar=g.ti}
+    else if(d<=25){const nx=g.turns[g.ti+1],then=nx&&g.cum[nx.i]-g.cum[nt.i]<70?`, puis ${spk(nx)}`:'';
+      say(nt.d==='uturn'?`Fais demi-tour maintenant${then}.`:`Maintenant, ${spk(nt)}${then}.`,true);buzz(250);g.ti++}}
   const rem=g.total-g.at;
   if(!g.near&&rem<220&&rem>60&&R.dist>g.total*0.6){g.near=true;say('Plus que 200 mètres avant l\'arrivée !')}
   if(!g.done&&rem<30&&R.dist>g.total*0.6){g.done=true;say('Parcours terminé, bravo !');buzz([300,100,300,100,300])}}
@@ -960,7 +1003,7 @@ function begin(){Object.assign(R,fresh());
   if(mode==='fractionne'){if(pendingPlan){R.iv={ph:pendingPlan.ph,i:-1};R.prog={st:pendingPlan.st,planned:pendingPlan.total,lab:pendingPlan.lab}}else R.iv=buildIntervals()}
   if(pendingRoute){R.route=prepRoute(pendingRoute);R.ghost=ghostFor(R.route.name,R.route.total);R.ghostNext=500}
   line&&line.setLatLngs([]);$('liveSplits').innerHTML='';
-  say(R.route?`C'est parti pour ${R.route.name}, ${kmWords(R.route.total)}.`:'C\'est parti !');buzz(300);setCtrl();clearInterval(loop);loop=setInterval(tick,500)}
+  say(R.route?`C'est parti ! Parcours de ${kmWords(R.route.total)}.`:'C\'est parti !');buzz(300);setCtrl();clearInterval(loop);loop=setInterval(tick,500)}
 let watchId=null,simT=null;
 function startGPS(){stopGPS();if(S.sim)return startSim();
   if(!('geolocation' in navigator)){$('status').textContent='GPS indisponible sur cet appareil';return}
@@ -982,7 +1025,7 @@ function finish(){tick();clearInterval(loop);stopGPS();try{lock&&lock.release()}
   if(R.hr&&R.hr.length>3){const b=R.hr.map(h=>h[1]);run.hr=R.hr.filter((_,i)=>i%2===0);run.hrAvg=Math.round(b.reduce((a,x)=>a+x,0)/b.length);run.hrMax=Math.max(...b);run.hrZ=R.hrZ.map(Math.round)}
   runs.unshift(run);if(!save(KEY,runs)){run.pts=run.pts.filter((_,i)=>i%3===0);save(KEY,runs)}
   const wk=runs.filter(r=>r.start>=weekStart(Date.now())).reduce((a,r)=>a+r.dist,0);
-  let extra='';const sh=SH.list.find(x=>x.id===run.shoe);if(sh){const km=shoeKm(sh);if(km>=600&&km-run.dist/1000<600)extra=` Tes ${sh.name} ont ${Math.round(km)} kilomètres, pense à les changer bientôt.`}
+  let extra='';const sh=SH.list.find(x=>x.id===run.shoe);if(sh){const km=shoeKm(sh);if(km>=600&&km-run.dist/1000<600)extra=' Tes chaussures ont dépassé 600 kilomètres, pense à les changer bientôt.'}
   const gh=R.ghost;if(gh&&R.route&&R.route.done){const d=gh.run.dur-R.moving;if(d>0)extra+=` Nouveau record sur ce parcours, ${timeWords(d)} de mieux !`}
   say(`Course terminée. ${kmWords(R.dist)} en ${timeWords(R.moving)}.${progMsg} Cette semaine : ${kmWords(wk)}.${extra}`);renderPlan();
   R.state='idle';setCtrl();$('status').textContent='Course enregistrée.';openDetail(run.id)}
@@ -1075,7 +1118,11 @@ function renderStats(){const now=Date.now(),ws=weekStart(now),m0=new Date();m0.s
 /* =================== RÉGLAGES =================== */
 const bind=(id,k,num)=>{const el=$(id);if(el.type==='checkbox')el.checked=!!S[k];else el.value=num&&!S[k]&&el.tagName==='INPUT'?'':S[k];el.onchange=()=>{S[k]=el.type==='checkbox'?el.checked:num?(+el.value||0):el.value;save(SKEY,S)}};
 bind('sVoice','voice');bind('sBeeps','beeps');bind('sRate','rate',1);$('sVoiceSel').onchange=()=>{S.voiceURI=$('sVoiceSel').value;save(SKEY,S);pickVoice()};
-$('bVoiceTest').onclick=()=>{const was=S.voice;S.voice=true;say('Un kilomètre en 6 minutes 10. Dans 100 mètres, tourne à gauche.');S.voice=was};bind('sEvery','every',1);bind('sGuide','guide');bind('sAuto','auto');bind('sTarget','target');bind('sWeek','week',1);bind('sWeight','weight',1);bind('sHrMax','hrmax',1);bind('sHrSay','hrSay');bind('sAge','age',1);bind('sHeight','height',1);bind('sHrLimit','hrLimit',1);bind('sHrAlertOn','hrAlertOn');bind('sDrink','drink',1);bind('sCName','cName');bind('sCPhone','cPhone');for(const id of ['sCName','sCPhone'])$(id).addEventListener('change',renderSafe);
+$('bVoiceTest').onclick=()=>{unlockAudio();const was=S.voice;S.voice=true;say('Course 2 sur 8. 1 minute. Relâche les épaules et les mains. Dans 100 mètres, tourne à gauche.');S.voice=was};
+function voiceModeUI(){const sys=sysMode();document.querySelectorAll('.sysOnly').forEach(e=>e.style.display=sys?'':'none');document.querySelectorAll('.clipOnly').forEach(e=>e.style.display=sys?'none':'');if(sys)fillVoices();renderVoiceState()}
+$('sVoiceMode').value=S.voiceMode||'clips';$('sVoiceMode').onchange=()=>{S.voiceMode=$('sVoiceMode').value;save(SKEY,S);vStop();vQ=[];try{speechSynthesis.cancel()}catch(e){}setSession();voiceModeUI()};
+$('sVol').value=String(S.vol|0);$('sVol').onchange=()=>{S.vol=+$('sVol').value;save(SKEY,S);if(actx)vCtx()};
+$('sDuck').checked=!!S.duck;$('sDuck').onchange=()=>{S.duck=$('sDuck').checked;save(SKEY,S);setSession()};voiceModeUI();bind('sEvery','every',1);bind('sGuide','guide');bind('sAuto','auto');bind('sTarget','target');bind('sWeek','week',1);bind('sWeight','weight',1);bind('sHrMax','hrmax',1);bind('sHrSay','hrSay');bind('sAge','age',1);bind('sHeight','height',1);bind('sHrLimit','hrLimit',1);bind('sHrAlertOn','hrAlertOn');bind('sDrink','drink',1);bind('sCName','cName');bind('sCPhone','cPhone');for(const id of ['sCName','sCPhone'])$(id).addEventListener('change',renderSafe);
 function profileInfo(){$('sHrMax').placeholder=fcMax();$('sHrLimit').placeholder=hrLimit();const bmi=S.weight&&S.height?S.weight/((S.height/100)**2):0;
   $('pInfo').textContent=(S.age||S.hrmax?`FC max : ${fcMax()} bpm${S.hrmax?'':' (estimée)'}`:'Renseigne ton âge pour estimer ta FC max')+` · alerte au-delà de ${hrLimit()} bpm`+(bmi?` · IMC ${fmt1(bmi)}`:'')+(S.weight?'':' · poids par défaut : 70 kg');
   $('profileTip').style.display=S.age&&S.weight?'none':'flex'}
@@ -1108,6 +1155,8 @@ if(live&&live.state&&live.state!=='idle'&&Date.now()-live.saved<6*3600e3&&live.d
     if(R.state==='running')R.lastTick=saved;mode=R.mode;if(line)line.setLatLngs(R.pts.map(p=>[p[0],p[1]]));if(routeLine&&R.route)routeLine.setLatLngs(R.route.pts);
     if(R.goal)$('goalProg').style.display='block';renderLiveSplits();startGPS();wake();setCtrl();loop=setInterval(tick,500);say('Course reprise')},
     {yes:'Reprendre',no:'Enregistrer telle quelle',onNo:()=>{const {routeRef,saved,...st}=live;Object.assign(R,fresh(),st);R.route=null;R.state='paused';R.lastTick=Date.now();finish()}})}
+// accès pour les scripts de test et de génération de la voix
+window.__F={say,STAGES,sessionOf,coachMsg,TIPS,CHEER,MOD,lc,kmWords,timeWords,paceWords,durWords,startWork,endWork,vPlan,vNorm,get S(){return S}};
 }
 </script>
 </body>
