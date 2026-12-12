@@ -363,6 +363,13 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <div class="kst" id="kMt"></div>
   <div class="row"><label for="sAiKey">Coach IA<div class="lab">Clé Claude (Anthropic), payante à l'usage</div></label><input id="sAiKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></div>
   <div class="kst" id="kAi"></div>
+  <div class="row"><label for="sGKey">Voix naturelle<div class="lab">Clé Google Cloud (Text-to-Speech), gratuite à cet usage</div></label><input id="sGKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></div>
+  <div class="gOnly">
+    <div class="row"><label for="sGVoice">Voix Google</label><select id="sGVoice" style="width:auto;max-width:62%"><option value="">…</option></select></div>
+    <div class="btns" style="margin:4px 0"><button class="small" id="bGListen" type="button">Écouter</button><button class="small acc" id="bGInstall" type="button">Utiliser cette voix</button></div>
+    <div class="btns" id="gOffRow" style="margin:4px 0;display:none"><button class="small" id="bGOff" type="button">Revenir à la voix Foulée</button></div>
+  </div>
+  <div class="kst" id="kG"></div>
   <div class="btns" style="margin:6px 0 10px"><button class="small acc" id="bKeyTest" type="button">Vérifier les clés</button><button class="small" id="bKeyHelp" type="button">Comment les obtenir ?</button></div>
   <h2>Sauvegarde</h2>
   <div class="btns"><button class="small" id="bExport">Copier mes données</button><button class="small" id="bImport">Importer</button></div>
@@ -390,7 +397,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const KEY='foulee.runs',SKEY='foulee.settings',RKEY='foulee.routes',LKEY='foulee.live';
 let runs=load(KEY,[]),routes=load(RKEY,[]);
-const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true,drink:0,rate:1,beeps:false,voiceURI:'',cName:'',cPhone:'',prog:null,orsKey:'',mtKey:'',mtStyle:'outdoor',aiKey:'',terrain:'mixte'},load(SKEY,{}));
+const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true,drink:0,rate:1,beeps:false,voiceURI:'',cName:'',cPhone:'',prog:null,orsKey:'',mtKey:'',mtStyle:'outdoor',aiKey:'',terrain:'mixte',gKey:'',gVoice:''},load(SKEY,{}));
 if(S.v!==2){S.hrmax=0;delete S.hrAlert;S.v=2}
 const fcMax=()=>S.hrmax||(S.age?Math.round(208-0.7*S.age):190),hrLimit=()=>S.hrLimit||Math.round(fcMax()*0.9);
 const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
@@ -440,7 +447,19 @@ function vLoad(){return vLoading||(vLoading=fetch(VDIR+'lib.json',{cache:'no-cac
 function vCtx(){if(!actx){setSession();const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;actx=new AC();const comp=actx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=4;vGain=actx.createGain();vGain.connect(comp).connect(actx.destination)}
   vGain.gain.value=[1,1.7,2.6][S.vol|0]||1;if(actx.state!=='running')actx.resume().catch(()=>{});return actx}
 async function vFetch(u){let r;try{const c=await caches.open(VCACHE);r=await c.match(u);if(!r){r=await fetch(u);if(r.ok)await c.put(u,r.clone())}}catch(e){r=await fetch(u)}if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}
-async function vGet(id){if(vBuf.has(id))return vBuf.get(id);const ab=await vFetch(VDIR+'c/'+id+'.mp3');const b=await new Promise((ok,ko)=>vCtx().decodeAudioData(ab,ok,ko));vBuf.set(id,b);if(vBuf.size>200)vBuf.delete(vBuf.keys().next().value);return b}
+/* voix Google (clé facultative) : chaque phrase est enregistrée une fois par le téléphone puis gardée en cache */
+const gOn=()=>!!(S.gVoice&&S.gKey),gUrl=(name,id)=>`${VDIR}g/${name}/${id}.mp3`;let VT=null;
+const vTexts=()=>VT||(VT=fetch(VDIR+'texts.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{VT=null;throw e}));
+async function gSynth(text,name){const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(S.gKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:{text},voice:{languageCode:'fr-FR',name},audioConfig:{audioEncoding:'MP3',sampleRateHertz:24000}})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.audioContent){const e=new Error((j.error&&j.error.message)||r.status);e.status=r.status;throw e}
+  const b=atob(j.audioContent),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
+async function gClip(id,name=S.gVoice){const c=await caches.open(VCACHE),u=gUrl(name,id),hit=await c.match(u);if(hit)return hit.arrayBuffer();
+  const t=(await vTexts())[id];if(!t)throw new Error('notext');const ab=await gSynth(t,name);await c.put(u,new Response(ab.slice(0),{headers:{'Content-Type':'audio/mpeg'}}));return ab}
+function trimBuf(b){const c=vCtx(),d=b.getChannelData(0),n=d.length;let pk=0,ss=0;for(let i=0;i<n;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;ss+=d[i]*d[i]}if(!pk)return b;
+  const th=pk*0.03;let i0=0,i1=n-1;while(i0<n&&Math.abs(d[i0])<th)i0++;while(i1>i0&&Math.abs(d[i1])<th)i1--;i0=Math.max(0,i0-Math.round(.02*b.sampleRate));i1=Math.min(n-1,i1+Math.round(.06*b.sampleRate));
+  const rms=Math.sqrt(ss/n)||1,k=Math.min(0.1/rms,0.95/pk),o=c.createBuffer(1,i1-i0+1,b.sampleRate),od=o.getChannelData(0);for(let i=i0;i<=i1;i++)od[i-i0]=d[i]*k;return o}
+async function vGet(id){const g=gOn(),key=(g?S.gVoice+':':'')+id;if(vBuf.has(key))return vBuf.get(key);let ab=null;if(g){try{ab=await gClip(id)}catch(e){}}
+  const raw=ab||await vFetch(VDIR+'c/'+id+'.mp3');let b=await new Promise((ok,ko)=>vCtx().decodeAudioData(raw,ok,ko));if(ab)b=trimBuf(b);vBuf.set(key,b);if(vBuf.size>200)vBuf.delete(vBuf.keys().next().value);return b}
 function vPlan(text){const K=VL&&VL.k;if(!K)return null;const out=[];
   for(const sen of text.match(/[^.!?…]+[.!?…]*/g)||[]){const n=vNorm(sen);if(!n)continue;if(K[n]){out.push({id:K[n],g:.28});continue}
     for(const cl of sen.split(/,\s+|\s+:\s+|\s*;\s+/)){const c=vNorm(cl);if(!c)continue;if(K[c]){out.push({id:K[c],g:.12});continue}
@@ -462,10 +481,10 @@ const say=(t,nav)=>{if(!S.voice||!t)return;window.__sayHook&&window.__sayHook(t,
   if(navOn)vQ.push({t,nav}); // une consigne de guidage en cours n'est jamais coupée : on attend
   else{vQ=nav?vQ.filter(x=>x.nav):[];vStop();if(nav)vQ.unshift({t,nav});else vQ.push({t,nav})} // le reste remplace ce qui se dit
   vPump()};
-async function vPrefetch(){if(!VL||!('caches' in window)||localStorage.getItem('foulee.vcache')===VL.v)return;const ids=[...new Set(Object.values(VL.k))];let i=0,n=0;
+async function vPrefetch(){if(gOn()&&VL&&localStorage.getItem('foulee.gvok')!==S.gVoice+':'+VL.v)gInstall(S.gVoice).then(()=>localStorage.setItem('foulee.gvok',S.gVoice+':'+VL.v)).catch(()=>{});if(!VL||!('caches' in window)||localStorage.getItem('foulee.vcache')===VL.v)return;const ids=[...new Set(Object.values(VL.k))];let i=0,n=0;
   try{const c=await caches.open(VCACHE);const w=async()=>{while(i<ids.length){const u=VDIR+'c/'+ids[i++]+'.mp3';if(!(await c.match(u))){const r=await fetch(u);if(r.ok){await c.put(u,r);n++}}}};
     await Promise.all([w(),w(),w(),w()]);localStorage.setItem('foulee.vcache',VL.v);renderVoiceState()}catch(e){}}
-function renderVoiceState(){const el=document.getElementById('voiceState');if(!el)return;el.textContent=sysMode()?'Voix de l\'iPhone : elle coupe ou met en pause la musique pendant qu\'elle parle.':localStorage.getItem('foulee.vcache')===(VL&&VL.v)?'Voix Foulée téléchargée : elle marche aussi sans réseau.':'Voix Foulée : téléchargement en cours, garde l\'appli ouverte un moment avec du réseau.'}
+function renderVoiceState(){const el=document.getElementById('voiceState');if(!el)return;el.textContent=sysMode()?'Voix de l\'iPhone : elle coupe ou met en pause la musique pendant qu\'elle parle.':gOn()?'Voix Google « '+gLabel(S.gVoice)+' » : elle garde ta musique et marche sans réseau une fois installée.':localStorage.getItem('foulee.vcache')===(VL&&VL.v)?'Voix Foulée téléchargée : elle marche aussi sans réseau.':'Voix Foulée : téléchargement en cours, garde l\'appli ouverte un moment avec du réseau.'}
 vLoad();
 const unlockAudio=()=>{if(sysMode()){try{if(S.voice){const u=utter(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}}else{try{const c=vCtx();if(c){const b=c.createBuffer(1,1,22050),x=c.createBufferSource();x.buffer=b;x.connect(c.destination);x.start()}}catch(e){}vLoad()}if(S.beeps)beep(1)}; // iOS : le son doit être « débloqué » par un geste
 const paceWords=s=>{s=Math.round(s);const m=Math.floor(s/60),x=s%60;return `${m} minute${m>1?'s':''}${x?' '+x:''}`};
@@ -1214,7 +1233,7 @@ $('bImport').onclick=()=>{const t=$('dataTxt');if(t.style.display!=='block'||!t.
 
 /* =================== NAVIGATION, DIALOGUE, DÉMARRAGE =================== */
 function show(v){for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='v-'+v);for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v||(v==='detail'&&b.dataset.v==='hist')||(v==='coach'&&b.dataset.v==='prog'));
-  if(v==='hist')renderHist();if(v==='stats'){renderStats();renderPlan()}if(v==='set')renderShoes();if(v==='prog')renderPlan();if(v==='coach')renderCoach();if(v==='plan')initPlan();if(v==='run'&&map)setTimeout(()=>map.invalidateSize(),50);window.scrollTo(0,0)}
+  if(v==='hist')renderHist();if(v==='stats'){renderStats();renderPlan()}if(v==='set'){renderShoes();gFill()}if(v==='prog')renderPlan();if(v==='coach')renderCoach();if(v==='plan')initPlan();if(v==='run'&&map)setTimeout(()=>map.invalidateSize(),50);window.scrollTo(0,0)}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 let onYes=null,onNo=null;
 function ask(t,yes,o={}){$('mText').textContent=t;$('mBody').innerHTML=o.body||'';$('mYes').textContent=o.yes||'OK';$('mNo').textContent=o.no||'Annuler';$('mNo').style.display=o.noBtn===false?'none':'';onYes=yes;onNo=o.onNo||null;$('modal').classList.add('on')}
@@ -1236,9 +1255,9 @@ if(live&&live.state&&live.state!=='idle'&&Date.now()-live.saved<6*3600e3&&live.d
     {yes:'Reprendre',no:'Enregistrer telle quelle',onNo:()=>{const {routeRef,saved,...st}=live;Object.assign(R,fresh(),st);R.route=null;R.state='paused';R.lastTick=Date.now();finish()}})}
 /* =================== services connectés (clés stockées sur l'appareil) =================== */
 function keysUI(){const o=!!(S.orsKey||'').trim(),m=!!(S.mtKey||'').trim();
-  for(const e of document.querySelectorAll('.orsOnly'))e.style.display=o?'':'none';for(const e of document.querySelectorAll('.mtOnly'))e.style.display=m?'':'none'}
-for(const [id,k] of [['sOrsKey','orsKey'],['sMtKey','mtKey'],['sAiKey','aiKey']]){const el=$(id);el.value=S[k]||'';
-  el.onchange=()=>{S[k]=el.value.replace(/\s+/g,'');el.value=S[k];save(SKEY,S);keysUI();if(k==='mtKey')retile();$({orsKey:'kOrs',mtKey:'kMt',aiKey:'kAi'}[k]).textContent=''}}
+  for(const e of document.querySelectorAll('.orsOnly'))e.style.display=o?'':'none';for(const e of document.querySelectorAll('.mtOnly'))e.style.display=m?'':'none';for(const e of document.querySelectorAll('.gOnly'))e.style.display=S.gKey?'':'none'}
+for(const [id,k] of [['sOrsKey','orsKey'],['sMtKey','mtKey'],['sAiKey','aiKey'],['sGKey','gKey']]){const el=$(id);el.value=S[k]||'';
+  el.onchange=()=>{S[k]=el.value.replace(/\s+/g,'');el.value=S[k];save(SKEY,S);keysUI();if(k==='mtKey')retile();if(k==='gKey'){gList=null;if(!S.gKey&&S.gVoice){S.gVoice='';save(SKEY,S);vBuf.clear()}gFill()}$({orsKey:'kOrs',mtKey:'kMt',aiKey:'kAi',gKey:'kG'}[k]).textContent=''}}
 $('sMtStyle').value=S.mtStyle||'outdoor';$('sMtStyle').onchange=()=>{S.mtStyle=$('sMtStyle').value;save(SKEY,S);retile()};keysUI();
 const kst=(id,ok,t)=>{const e=$(id);e.className='kst '+(ok?'ok':ok===false?'ko':'');e.textContent=t};
 async function testKeys(){const tasks=[];
@@ -1247,10 +1266,40 @@ async function testKeys(){const tasks=[];
   if(S.mtKey){kst('kMt',null,'Vérification…');tasks.push(fetch('https://api.maptiler.com/maps/outdoor-v2/256/0/0/0.png?key='+encodeURIComponent(S.mtKey))
     .then(r=>r.ok?kst('kMt',true,'✓ Clé MapTiler valide'):kst('kMt',false,'✕ Clé refusée ('+r.status+')')).catch(()=>kst('kMt',false,'Pas de connexion')))}
   if(S.aiKey){kst('kAi',null,'Vérification…');tasks.push(aiClient().then(c=>c.models.retrieve(AI_MODEL)).then(()=>kst('kAi',true,'✓ Clé Claude valide')).catch(e=>kst('kAi',false,aiErr(e))))}
+  if(S.gKey){kst('kG',null,'Vérification…');gList=null;tasks.push(gFill().then(()=>{if(gList)kst('kG',true,`✓ Clé Google valide : ${gList.length} voix françaises. Choisis-en une, écoute-la, puis « Utiliser cette voix ».`)}))}
   if(!tasks.length)kst('kOrs',null,'Colle d\'abord une clé ci-dessus.');await Promise.all(tasks)}
+/* ---- voix Google : choix, écoute, installation ---- */
+function gLabel(n){return (n||'').replace(/^fr-FR-/,'').replace(/^Chirp3-HD-/,'').replace(/-/g,' ')}
+const gType=n=>/Chirp3-HD/.test(n)?'très naturelle':/Studio/.test(n)?'studio':/Chirp-HD/.test(n)?'très naturelle':/Neural2/.test(n)?'naturelle':'correcte';
+let gList=null;
+async function gVoices(){const r=await fetch('https://texttospeech.googleapis.com/v1/voices?languageCode=fr-FR&key='+encodeURIComponent(S.gKey));const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error((j.error&&j.error.message)||r.status);e.status=r.status;throw e}
+  const rank=n=>/Chirp3-HD/.test(n)?0:/Studio/.test(n)?1:/Chirp-HD/.test(n)?2:/Neural2/.test(n)?3:/Wavenet/.test(n)?4:9;
+  return (j.voices||[]).filter(v=>(v.languageCodes||[]).includes('fr-FR')&&rank(v.name)<9).sort((a,b)=>(a.ssmlGender==='FEMALE'?0:1)-(b.ssmlGender==='FEMALE'?0:1)||rank(a.name)-rank(b.name)||a.name.localeCompare(b.name))}
+const gErr=e=>e.status===400&&/key/i.test(e.message)||e.status===401?'✕ Clé Google refusée.':e.status===403?'✕ Clé refusée : active « Cloud Text-to-Speech API » dans la console Google (et la facturation, même si c\'est gratuit à cet usage).':e.status===429?'Trop de demandes : réessaie dans une minute.':!e.status?'Service injoignable : vérifie ta connexion.':'Erreur Google ('+e.status+') : '+String(e.message).slice(0,120);
+async function gFill(){if(!S.gKey)return;const sel=$('sGVoice');if(!gList){sel.innerHTML='<option value="">Chargement…</option>';try{gList=await gVoices()}catch(e){sel.innerHTML='<option value="">–</option>';kst('kG',false,gErr(e));return}}
+  sel.innerHTML=gList.map(v=>`<option value="${esc(v.name)}">${esc(gLabel(v.name))} · ${v.ssmlGender==='FEMALE'?'femme':'homme'} · ${gType(v.name)}</option>`).join('');
+  if(S.gVoice&&gList.some(v=>v.name===S.gVoice))sel.value=S.gVoice;gState()}
+function gState(){$('gOffRow').style.display=S.gVoice?'':'none';const cur=$('sGVoice').value;$('bGInstall').textContent=S.gVoice&&cur===S.gVoice?'Voix utilisée ✓':'Utiliser cette voix';$('bGInstall').disabled=!cur||(S.gVoice===cur)||gBusy}
+let gBusy=false;
+async function gInstall(name,prog){const T=await vTexts(),ids=Object.keys(T);let i=0,n=0,err=null;
+  const w=async()=>{while(i<ids.length&&!err){const id=ids[i++];for(let a=0;;a++){try{await gClip(id,name);break}catch(e){if((e.status===429||e.status>=500)&&a<5){await new Promise(r=>setTimeout(r,1500*(a+1)));continue}err=e;break}}n++;prog&&prog(n,ids.length)}};
+  await Promise.all([w(),w(),w(),w()]);if(err)throw err}
+const GTEST='Course 2 sur 8. Une minute. Relâche les épaules et les mains. Dans 100 mètres, tourne à gauche. Bravo, séance validée !';
+$('bGListen').onclick=async()=>{const c=vCtx(),name=$('sGVoice').value;if(!name||!c)return;const b=$('bGListen');b.disabled=true;b.textContent='…';
+  try{const ab=await gSynth(GTEST,name),buf=await new Promise((ok,ko)=>c.decodeAudioData(ab,ok,ko));vStop();const x=c.createBufferSource();x.buffer=trimBuf(buf);x.connect(vGain);x.start()}catch(e){kst('kG',false,gErr(e))}
+  b.disabled=false;b.textContent='Écouter'};
+$('sGVoice').onchange=gState;
+$('bGInstall').onclick=async()=>{const name=$('sGVoice').value;if(!name||gBusy)return;gBusy=true;gState();vCtx();wake();
+  try{await gInstall(name,(n,t)=>kst('kG',null,`Enregistrement de la voix : ${n} / ${t} phrases… Garde l'appli ouverte.`));
+    S.gVoice=name;save(SKEY,S);vBuf.clear();await vLoad();VL&&localStorage.setItem('foulee.gvok',name+':'+VL.v);kst('kG',true,'✓ Voix installée ! Elle marche aussi sans réseau.');say('Course 2 sur 8. 1 minute. Relâche les épaules et les mains.')}
+  catch(e){kst('kG',false,gErr(e)+' Les phrases déjà enregistrées sont gardées : relance pour finir.')}
+  gBusy=false;try{lock&&lock.release()}catch(e){}gState();renderVoiceState()};
+$('bGOff').onclick=()=>{S.gVoice='';save(SKEY,S);vBuf.clear();gState();renderVoiceState();kst('kG',null,'Voix Foulée classique rétablie.')};
 $('bKeyTest').onclick=testKeys;
 $('bKeyHelp').onclick=()=>ask('Obtenir les clés',null,{yes:'OK',noBtn:false,body:`<h3>Boucles intelligentes (gratuit)</h3><ol><li>Va sur <b>account.heigit.org</b> (le site d'OpenRouteService) et crée un compte gratuit.</li><li>Onglet « API Key » : touche l'icône de copie à côté de « Basic Key ».</li><li>Colle-la ici.</li></ol><p>Tu choisis ensuite le terrain dans Parcours › Boucle auto : parcs et chemins, rues, ou un peu de tout. Gratuit jusqu'à 2 000 calculs par jour.</p>
 <h3>Belles cartes (gratuit)</h3><ol><li>Va sur <b>cloud.maptiler.com</b>, crée un compte gratuit.</li><li>Menu « API keys » : copie la clé par défaut.</li><li>Colle-la ici.</li></ol><p>Cartes avec relief et chemins, mode sombre automatique. Gratuit pour un usage perso.</p>
+<h3>Voix naturelle (Google, gratuit à cet usage)</h3><ol><li>Sur <b>console.cloud.google.com</b>, ouvre (ou crée) un projet avec la facturation activée.</li><li>API et services › Bibliothèque : active <b>Cloud Text-to-Speech API</b>.</li><li>API et services › Identifiants › Créer des identifiants › <b>Clé API</b>. Limite-la à Cloud Text-to-Speech API.</li><li>Colle-la ici, choisis une voix, écoute-la, puis « Utiliser cette voix ».</li></ol><p>Le téléphone enregistre une seule fois les 800 phrases de l'appli (environ 11 000 caractères), bien en dessous du million de caractères gratuits par mois. Ensuite la voix marche sans réseau et garde ta musique.</p>
 <h3>Coach IA (payant à l'usage)</h3><ol><li>Va sur <b>console.anthropic.com</b>, crée un compte et ajoute un peu de crédit (5 $ suffisent pour des centaines de questions).</li><li>Menu « API keys » › Create key.</li><li>Colle la clé ici. Tu peux fixer une limite de dépense mensuelle dans la console.</li></ol><p>Compte environ 1 à 3 centimes par réponse. La clé reste sur ce téléphone : ne la partage pas.</p>`});
 
 /* =================== coach IA (Claude) =================== */
