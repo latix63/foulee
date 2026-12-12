@@ -359,7 +359,7 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <div class="row"><label for="sOrsKey">Boucles intelligentes<div class="lab">Clé OpenRouteService, gratuite</div></label><input id="sOrsKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="colle ta clé"></div>
   <div class="kst" id="kOrs"></div>
   <div class="row"><label for="sMtKey">Belles cartes<div class="lab">Clé MapTiler, gratuite</div></label><input id="sMtKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="colle ta clé"></div>
-  <div class="row mtOnly"><label for="sMtStyle">Style de carte</label><select id="sMtStyle" style="width:auto"><option value="outdoor">Relief et chemins</option><option value="streets">Plan des rues</option><option value="hybrid">Satellite</option></select></div>
+  <div class="row mtOnly"><label for="sMtStyle">Style de carte</label><select id="sMtStyle" style="width:auto"><option value="streets">Plan des rues</option><option value="light">Plan épuré</option><option value="outdoor">Relief et chemins</option><option value="topo">Topo (courbes de niveau)</option><option value="hybrid">Satellite</option></select></div>
   <div class="kst" id="kMt"></div>
   <div class="row"><label for="sAiKey">Coach IA<div class="lab">Clé Claude (Anthropic), payante à l'usage</div></label><input id="sAiKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></div>
   <div class="kst" id="kAi"></div>
@@ -397,7 +397,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const KEY='foulee.runs',SKEY='foulee.settings',RKEY='foulee.routes',LKEY='foulee.live';
 let runs=load(KEY,[]),routes=load(RKEY,[]);
-const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true,drink:0,rate:1,beeps:false,voiceURI:'',cName:'',cPhone:'',prog:null,orsKey:'',mtKey:'',mtStyle:'outdoor',aiKey:'',terrain:'mixte',gKey:'',gVoice:''},load(SKEY,{}));
+const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true,drink:0,rate:1,beeps:false,voiceURI:'',cName:'',cPhone:'',prog:null,orsKey:'',mtKey:'',mapStyle:'streets',aiKey:'',terrain:'mixte',gKey:'',gVoice:''},load(SKEY,{}));
 if(S.v!==2){S.hrmax=0;delete S.hrAlert;S.v=2}
 const fcMax=()=>S.hrmax||(S.age?Math.round(208-0.7*S.age):190),hrLimit=()=>S.hrLimit||Math.round(fcMax()*0.9);
 const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
@@ -500,8 +500,10 @@ const ATTR='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</
 let home=load('foulee.home',[48.8566,2.3522]);
 const MAPS=[],MTATTR='© <a href="https://www.maptiler.com/copyright/">MapTiler</a> '+ATTR;
 const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>S.mtKey&&retile())}catch(e){}
 function tileChain(){const k=(S.mtKey||'').trim(),out=[];
-  if(k){const st=S.mtStyle||'outdoor',ids=st==='hybrid'?['hybrid']:st==='streets'?(dark()?['streets-v2-dark','streets-v2']:['streets-v2']):(dark()?['outdoor-v2-dark','outdoor-v2']:['outdoor-v2']);
+  if(k){const st=S.mapStyle||'streets',D=dark(),ids={hybrid:['hybrid'],streets:D?['streets-v2-dark','streets-v2']:['streets-v2'],light:D?['dataviz-dark','basic-v2-dark','streets-v2-dark']:['dataviz-light','basic-v2-light','streets-v2'],
+      outdoor:D?['outdoor-v2-dark','outdoor-v2']:['outdoor-v2'],topo:D?['topo-v2-dark','topo-v2']:['topo-v2']}[st]||['streets-v2'];
     for(const id of ids)out.push({u:`https://api.maptiler.com/maps/${id}/256/{z}/{x}/{y}{r}.${id==='hybrid'?'jpg':'png'}?key=${encodeURIComponent(k)}`,a:MTATTR,mt:1})}
   out.push({u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:ATTR,z:19});return out}
 function setTiles(m,chain=tileChain(),i=0){if(m._tl)m.removeLayer(m._tl);const c=chain[i];
@@ -628,10 +630,12 @@ async function loopCandidate(start,brg,r,n){const c=dest(start,brg,r),wps=[start
   const turns=res.turns.filter(t=>q.some(p=>hav(p,t.p)<15));return{pts:q,dist,turns,overlap:overlapRatio(q),brg,r,n}}
 const loopScore=(c,target)=>c.overlap*3+Math.abs(c.dist-target)/target;
 /* ---- boucles OpenRouteService (clé facultative) : choix du terrain, altitude incluse ---- */
-const ORS_T={bitume:['foot-walking',null],mixte:['foot-walking',{green:.5,quiet:.5}],nature:['foot-hiking',{green:1,quiet:1}]};
+// « Rues » : le profil piéton adore les chemins, on mélange donc avec le profil vélo de route (goudron uniquement) et on pénalise tout ce qui n'est pas goudronné
+const ORS_T={bitume:[['cycling-road',null],['foot-walking',{quiet:.3}]],mixte:[['foot-walking',{green:.5,quiet:.5}]],nature:[['foot-hiking',{green:1,quiet:1}],['foot-walking',{green:1,quiet:1}]]};
+const terrScore=(c,target,terrain)=>loopScore(c,target)+(terrain==='bitume'?4*c.nat:terrain==='nature'?1.5*(1-c.nat):0);
 const ORS_TURN={0:'left',1:'right',2:'sharp left',3:'sharp right',4:'slight left',5:'slight right',9:'uturn'},NATSURF=new Set([2,8,9,10,11,12,15,16,17,18]);
-async function orsRoute(start,len,seed,terrain){const [prof,w]=ORS_T[terrain]||ORS_T.mixte;
-  const body={coordinates:[[+start[1].toFixed(6),+start[0].toFixed(6)]],elevation:true,instructions:true,language:'fr',extra_info:['surface'],options:{round_trip:{length:Math.round(len),points:len<4000?4:5,seed}}};
+async function orsRoute(start,len,seed,terrain,pi=0){const L=ORS_T[terrain]||ORS_T.mixte,[prof,w]=L[pi%L.length];
+  const body={coordinates:[[+start[1].toFixed(6),+start[0].toFixed(6)]],elevation:true,instructions:true,language:'fr',extra_info:['surface','waytype'],options:{round_trip:{length:Math.round(len),points:len<4000?4:5,seed}}};
   if(w)body.options.profile_params={weightings:w};
   const c=new AbortController(),to=setTimeout(()=>c.abort(),20000);let r;
   try{r=await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${prof}/geojson`,{method:'POST',headers:{Authorization:S.orsKey.trim(),'Content-Type':'application/json',Accept:'application/geo+json'},body:JSON.stringify(body),signal:c.signal})}finally{clearTimeout(to)}
@@ -641,24 +645,27 @@ async function orsRoute(start,len,seed,terrain){const [prof,w]=ORS_T[terrain]||O
   for(const sg of f.properties.segments||[])for(const st of sg.steps||[]){const x=co[(st.way_points||[])[0]];if(!x)continue;const p=[x[1],x[0]],nm=st.name&&st.name!=='-'?` sur ${st.name}`:'';
     if(st.type===7)turns.push({p,d:'round',t:`Au rond-point, prends la ${ORD[st.exit_number|0]||'prochaine'} sortie${nm}`});
     else if(ORS_TURN[st.type]){const m=ORS_TURN[st.type];turns.push({p,d:m,t:m==='uturn'?'Fais demi-tour':`Tourne ${MOD[m]}${nm}`})}}
-  const cr=cumul(raw);let nat=0;for(const [a,b,v] of ((f.properties.extras||{}).surface||{}).values||[])if(NATSURF.has(v))nat+=cr[Math.min(b,cr.length-1)]-cr[a];
+  const cr=cumul(raw),ex=f.properties.extras||{},un=new Uint8Array(raw.length);
+  for(const [a,b,v] of (ex.surface||{}).values||[])if(NATSURF.has(v))un.fill(1,a,b+1);else if(v>0)un.fill(2,a,b+1); // 1 = non goudronné, 2 = revêtement connu
+  for(const [a,b,v] of (ex.waytype||{}).values||[])if(v===4||v===5)for(let i=a;i<=b&&i<un.length;i++)if(un[i]!==2)un[i]=1; // sentier ou chemin agricole sans revêtement connu
+  let nat=0;for(let i=1;i<raw.length;i++)if(un[i]===1&&un[i-1]===1)nat+=cr[i]-cr[i-1];
   const q=trimSpurs(resample(raw,10)),cq=cumul(q),dist=cq[cq.length-1];
   let elev=null;if(q.every(p=>p[2]!=null)){const n=Math.min(100,q.length),xs=[],ys=[];let j=0;
     for(let i=0;i<n;i++){const d=dist*i/(n-1||1);while(j<cq.length-1&&cq[j]<d)j++;xs.push(d);ys.push(Math.round(q[j][2]*10)/10)}
     let g=0;for(let i=1;i<ys.length;i++)if(ys[i]>ys[i-1])g+=ys[i]-ys[i-1];elev={xs,ys,gain:Math.round(g)}}
   const pts=q.map(p=>[p[0],p[1]]);
-  return{pts,dist,turns:turns.filter(t=>pts.some(p=>hav(p,t.p)<15)),overlap:overlapRatio(pts),elev,nat:nat/(cr[cr.length-1]||1),len,seed}}
+  return{pts,dist,turns:turns.filter(t=>pts.some(p=>hav(p,t.p)<15)),overlap:overlapRatio(pts),elev,nat:nat/(cr[cr.length-1]||1),len,seed,pi}}
 async function orsLoop(start,target,terrain){
-  const first=await Promise.allSettled([0,1,2].map(i=>orsRoute(start,target*0.95,P.seed*3+i+1,terrain)));
+  const first=await Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,P.seed*4+(i>>1)+1,terrain,i)));
   const ok=first.filter(x=>x.status==='fulfilled').map(x=>x.value);if(!ok.length)throw first[0].reason;
-  let best=ok.sort((a,b)=>loopScore(a,target)-loopScore(b,target))[0];
+  let best=ok.sort((a,b)=>terrScore(a,target,terrain)-terrScore(b,target,terrain))[0];
   for(let k=0;k<2;k++){if(Math.abs(best.dist-target)/target<0.05)break;busy(true,`Ajustement de la distance… (${k+2}/3)`);
-    try{const c=await orsRoute(start,best.len*target/best.dist,best.seed,terrain);if(loopScore(c,target)<loopScore(best,target))best=c}catch(e){if(e.status===429)break}}
+    try{const c=await orsRoute(start,best.len*target/best.dist,best.seed,terrain,best.pi);if(terrScore(c,target,terrain)<terrScore(best,target,terrain))best=c}catch(e){if(e.status===429)break}}
   return best}
 async function genLoop(newSeed){if(P.busy||!P.start)return;if(newSeed)P.seed++;const km=+$('pKm').value,target=km*1000;
   busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);let why='';
   if((S.orsKey||'').trim()){try{const b=await orsLoop(P.start,target,S.terrain);const pc=Math.round(b.overlap*100),nt=Math.round(b.nat*100);
-      busy(false,`Boucle de ${fmtK(b.dist)} km${S.terrain!=='bitume'&&nt>=5?`, ${nt} % sur chemins`:''}, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
+      busy(false,`Boucle de ${fmtK(b.dist)} km${S.terrain==='bitume'?(nt<=3?', tout sur route goudronnée':`, dont ${nt} % de chemins (pas mieux trouvé autour)`):nt>=5?`, ${nt} % sur chemins`:''}, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
       $('bAgain').disabled=false;P.segs=[];setRoute({pts:b.pts,dist:b.dist,turns:b.turns,elev:b.elev});return}
     catch(e){why=e.status===401||e.status===403?'Clé OpenRouteService refusée (vérifie-la dans Réglages). ':e.status===429?'Quota OpenRouteService atteint pour aujourd\'hui. ':'';busy(true,'Calcul avec le service de secours…')}}
   const n=km<3?4:km<10?5:6,r0=target/(2*Math.PI)*0.7,base=(P.seed*83+Math.random()*30)%360;
@@ -1258,7 +1265,7 @@ function keysUI(){const o=!!(S.orsKey||'').trim(),m=!!(S.mtKey||'').trim();
   for(const e of document.querySelectorAll('.orsOnly'))e.style.display=o?'':'none';for(const e of document.querySelectorAll('.mtOnly'))e.style.display=m?'':'none';for(const e of document.querySelectorAll('.gOnly'))e.style.display=S.gKey?'':'none'}
 for(const [id,k] of [['sOrsKey','orsKey'],['sMtKey','mtKey'],['sAiKey','aiKey'],['sGKey','gKey']]){const el=$(id);el.value=S[k]||'';
   el.onchange=()=>{S[k]=el.value.replace(/\s+/g,'');el.value=S[k];save(SKEY,S);keysUI();if(k==='mtKey')retile();if(k==='gKey'){gList=null;if(!S.gKey&&S.gVoice){S.gVoice='';save(SKEY,S);vBuf.clear()}gFill()}$({orsKey:'kOrs',mtKey:'kMt',aiKey:'kAi',gKey:'kG'}[k]).textContent=''}}
-$('sMtStyle').value=S.mtStyle||'outdoor';$('sMtStyle').onchange=()=>{S.mtStyle=$('sMtStyle').value;save(SKEY,S);retile()};keysUI();
+$('sMtStyle').value=S.mapStyle||'streets';$('sMtStyle').onchange=()=>{S.mapStyle=$('sMtStyle').value;save(SKEY,S);retile()};keysUI();
 const kst=(id,ok,t)=>{const e=$(id);e.className='kst '+(ok?'ok':ok===false?'ko':'');e.textContent=t};
 async function testKeys(){const tasks=[];
   if(S.orsKey){kst('kOrs',null,'Vérification…');tasks.push(fetch('https://api.heigit.org/openrouteservice/v2/directions/foot-walking?api_key='+encodeURIComponent(S.orsKey)+'&start=2.3522,48.8566&end=2.3540,48.8575')
