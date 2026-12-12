@@ -103,6 +103,16 @@ nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;st
 .guide .arrow svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .feel{display:flex;gap:6px}.feel button{flex:1;min-height:44px;padding:0 2px;font-size:13px}.feel button.on{background:var(--grad);color:#fff}
 .search{display:flex;gap:8px;margin:8px 0}.search input{flex:1}
+.chat{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.msg{max-width:88%;padding:10px 14px;border-radius:20px;-webkit-user-select:text;user-select:text;line-height:1.45;word-wrap:break-word}
+.msg.me{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:6px}
+.msg.ai{align-self:flex-start;background:var(--panel);box-shadow:var(--shadow);border-bottom-left-radius:6px}
+.msg.ai p{margin:0 0 8px}.msg.ai p:last-child{margin:0}.msg.ai ul{margin:4px 0 8px;padding-left:20px}
+.msg.err{align-self:center;background:var(--panel2);font-size:14px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.chips button{min-height:38px;font-size:14px;padding:0 14px;background:var(--soft)}
+#coachForm{align-items:flex-end}#coachForm textarea{flex:1;height:50px;min-height:50px;max-height:140px;resize:none;margin:0;padding-top:12px}#coachForm button{height:50px;flex:none}
+.keyIn:focus{-webkit-text-security:none}.keyIn{-webkit-text-security:disc;width:58%;text-align:left;font-family:ui-monospace,monospace;font-size:13px}
+.kst{font-size:13px;margin:-2px 0 8px}.kst.ok{color:#1f9d55}.kst.ko{color:var(--warn)}
 .leaflet-container{background:var(--panel2);font:12px Outfit,sans-serif}
 .leaflet-control-attribution{background:rgba(255,255,255,.75)!important;color:#9a6f84!important}.leaflet-control-attribution a{color:#9a6f84!important}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-3px;margin-right:6px}
@@ -200,6 +210,7 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
     <div class="status" id="pStatus">Recherche de ta position…</div>
     <div id="pLoop">
       <div class="row"><label for="pKm">Distance</label><input type="range" id="pKm" min="1" max="42" step="0.5" value="5"><span class="num" style="font-size:26px;width:76px;text-align:right" id="pKmV">5 km</span></div>
+      <div class="row orsOnly"><label for="pTerrain">Terrain</label><select id="pTerrain" style="width:auto"><option value="mixte">Un peu de tout</option><option value="nature">Parcs et chemins</option><option value="bitume">Rues et trottoirs</option></select></div>
       <div class="btns"><button class="go" id="bGen">Générer</button><button class="small" id="bAgain" disabled>Autre proposition</button></div>
       <div class="lab" style="text-align:center">Touche la carte pour changer le point de départ.</div>
     </div>
@@ -250,6 +261,7 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <div class="lab" style="margin-top:8px">Très facile ou Facile : tu pouvais parler sans problème · Moyen : un peu essoufflée · Dur : difficile de parler · À fond : tu n'en pouvais plus (la séance sera refaite).</div>
   <textarea id="dNote" placeholder="Notes : météo, chaussures, sensations…" style="margin-top:10px;height:80px"></textarea>
   <div class="btns">
+    <button class="small acc" id="bCoachRun">Analyse du coach</button>
     <button class="small acc" id="bShare">Image de partage</button>
     <button class="small" id="bGpx">Exporter GPX</button>
     <button class="small" id="bAsRoute">Garder comme parcours</button>
@@ -262,7 +274,19 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
 <!-- ============ STATS ============ -->
 <section class="view" id="v-prog">
   <h1>Mon programme</h1>
+  <div class="card" id="coachCard" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div style="font-weight:600">Une question ?</div><div class="lab">Ton coach te répond, il connaît ton programme.</div></div><button class="small acc" id="bCoachOpen">Demander</button></div>
   <div id="planBox"></div>
+</section>
+
+<section class="view" id="v-coach">
+  <button class="small" id="bCoachBack">← Retour</button>
+  <h1 style="margin-top:12px">Ton coach</h1>
+  <div class="card" id="coachNoKey" style="display:none"><div style="font-weight:600">Le coach a besoin d'une clé Claude</div><div class="lab" style="margin:6px 0 10px">Une fois la clé ajoutée dans Réglages › Services connectés, tu peux poser toutes tes questions : douleurs, motivation, alimentation, ta dernière course… Il connaît ton programme et tes courses.</div><button class="small acc" id="bCoachSet">Ajouter la clé</button></div>
+  <div class="chat" id="chat"></div>
+  <div class="chips" id="chips"></div>
+  <form class="search" id="coachForm"><textarea id="coachIn" rows="1" placeholder="Pose ta question…" aria-label="Ta question au coach" enterkeyhint="send"></textarea><button class="small acc" type="submit" id="bCoachSend">Envoyer</button></form>
+  <div class="btns"><button class="small" id="bCoachNew">Nouvelle conversation</button></div>
+  <div class="lab">Le coach reçoit ton profil, ton programme et le résumé de tes courses : jamais ta position ni tes tracés. Il ne remplace pas un médecin.</div>
 </section>
 
 <section class="view" id="v-work">
@@ -330,6 +354,16 @@ details{background:var(--panel);border-radius:18px;padding:12px 16px;margin:12px
   <h2>Chaussures</h2>
   <ul class="list" id="shoeList"></ul>
   <form class="search" id="shoeForm"><input id="shoeName" placeholder="Modèle (ex. Pegasus 41)" aria-label="Modèle de chaussures"><input id="shoeKm" type="number" inputmode="numeric" placeholder="km faits" aria-label="Kilomètres déjà faits" style="width:96px"><button class="small acc" type="submit">Ajouter</button></form>
+  <h2>Services connectés</h2>
+  <div class="lab" style="margin-bottom:8px">Facultatif. Chaque clé reste uniquement sur ce téléphone (elle n'est envoyée qu'au service concerné). Sans clé, l'appli marche comme avant.</div>
+  <div class="row"><label for="sOrsKey">Boucles intelligentes<div class="lab">Clé OpenRouteService, gratuite</div></label><input id="sOrsKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="colle ta clé"></div>
+  <div class="kst" id="kOrs"></div>
+  <div class="row"><label for="sMtKey">Belles cartes<div class="lab">Clé MapTiler, gratuite</div></label><input id="sMtKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="colle ta clé"></div>
+  <div class="row mtOnly"><label for="sMtStyle">Style de carte</label><select id="sMtStyle" style="width:auto"><option value="outdoor">Relief et chemins</option><option value="streets">Plan des rues</option><option value="hybrid">Satellite</option></select></div>
+  <div class="kst" id="kMt"></div>
+  <div class="row"><label for="sAiKey">Coach IA<div class="lab">Clé Claude (Anthropic), payante à l'usage</div></label><input id="sAiKey" class="keyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></div>
+  <div class="kst" id="kAi"></div>
+  <div class="btns" style="margin:6px 0 10px"><button class="small acc" id="bKeyTest" type="button">Vérifier les clés</button><button class="small" id="bKeyHelp" type="button">Comment les obtenir ?</button></div>
   <h2>Sauvegarde</h2>
   <div class="btns"><button class="small" id="bExport">Copier mes données</button><button class="small" id="bImport">Importer</button></div>
   <textarea id="dataTxt" style="display:none" placeholder="Colle ici une sauvegarde puis appuie sur Importer"></textarea>
@@ -356,7 +390,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const KEY='foulee.runs',SKEY='foulee.settings',RKEY='foulee.routes',LKEY='foulee.live';
 let runs=load(KEY,[]),routes=load(RKEY,[]);
-const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true,drink:0,rate:1,beeps:false,voiceURI:'',cName:'',cPhone:'',prog:null},load(SKEY,{}));
+const S=Object.assign({voice:true,every:1,guide:true,auto:true,target:'',week:20,weight:70,count:3,sim:false,hrmax:0,hrSay:true,age:0,height:0,hrLimit:0,hrAlertOn:true,drink:0,rate:1,beeps:false,voiceURI:'',cName:'',cPhone:'',prog:null,orsKey:'',mtKey:'',mtStyle:'outdoor',aiKey:'',terrain:'mixte'},load(SKEY,{}));
 if(S.v!==2){S.hrmax=0;delete S.hrAlert;S.v=2}
 const fcMax=()=>S.hrmax||(S.age?Math.round(208-0.7*S.age):190),hrLimit=()=>S.hrLimit||Math.round(fcMax()*0.9);
 const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
@@ -445,9 +479,21 @@ let lock=null;const wake=async()=>{try{if('wakeLock' in navigator)lock=await nav
 const hasL=typeof L!=='undefined';
 const ATTR='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 let home=load('foulee.home',[48.8566,2.3522]);
+const MAPS=[],MTATTR='© <a href="https://www.maptiler.com/copyright/">MapTiler</a> '+ATTR;
+const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+function tileChain(){const k=(S.mtKey||'').trim(),out=[];
+  if(k){const st=S.mtStyle||'outdoor',ids=st==='hybrid'?['hybrid']:st==='streets'?(dark()?['streets-v2-dark','streets-v2']:['streets-v2']):(dark()?['outdoor-v2-dark','outdoor-v2']:['outdoor-v2']);
+    for(const id of ids)out.push({u:`https://api.maptiler.com/maps/${id}/256/{z}/{x}/{y}{r}.${id==='hybrid'?'jpg':'png'}?key=${encodeURIComponent(k)}`,a:MTATTR,mt:1})}
+  out.push({u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:ATTR,z:19});return out}
+function setTiles(m,chain=tileChain(),i=0){if(m._tl)m.removeLayer(m._tl);const c=chain[i];
+  const tl=L.tileLayer(c.u,{maxZoom:c.z||20,attribution:c.a,className:c.mt?'':'tiles',detectRetina:false});let bad=0,good=0;
+  if(i<chain.length-1){tl.on('tileload',()=>good++);tl.on('tileerror',()=>{if(++bad>=4&&!good&&m._tl===tl){if(c.mt){mtFail=true;const k=$('kMt');k.className='kst ko';k.textContent='Clé MapTiler refusée : la carte classique est affichée.'}setTiles(m,chain,i+1)}})}
+  m._tl=tl.addTo(m)}
+let mtFail=false;
 function mkMap(id){if(!hasL){$(id).innerHTML='<div class="empty">Carte indisponible hors connexion</div>';return null}
   const m=L.map(id,{zoomControl:false,attributionControl:true}).setView(home,14);m.attributionControl.setPrefix(false);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:ATTR,className:'tiles'}).addTo(m);return m}
+  setTiles(m);MAPS.push(m);return m}
+const retile=()=>{mtFail=false;for(const m of MAPS)setTiles(m)};
 
 const dotOpts={radius:8,color:'#ffffff',weight:3,fillColor:'#ff3d8b',fillOpacity:1};
 const map=mkMap('map');let line,dot,routeLine;
@@ -483,8 +529,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* =================== itinéraires (OSRM piéton) =================== */
 const MOD={left:'à gauche',right:'à droite','slight left':'légèrement à gauche','slight right':'légèrement à droite','sharp left':'franchement à gauche','sharp right':'franchement à droite'};
+const ORD=['prochaine','première','deuxième','troisième','quatrième','cinquième','sixième','septième','huitième'];
 function turnText(st){const m=st.maneuver,t=m.type,mod=m.modifier,nm=st.name?` sur ${st.name}`:'';
-  if(t==='roundabout'||t==='rotary')return{d:'round',t:`Au rond-point, prends la ${['prochaine','première','deuxième','troisième','quatrième','cinquième','sixième','septième','huitième'][m.exit|0]||'prochaine'} sortie${nm}`};
+  if(t==='roundabout'||t==='rotary')return{d:'round',t:`Au rond-point, prends la ${ORD[m.exit|0]||'prochaine'} sortie${nm}`};
   if(['depart','arrive','new name'].includes(t))return null;
   if(mod==='uturn')return{d:'uturn',t:'Fais demi-tour'};
   if(!mod||mod==='straight'||(t==='continue'&&mod&&mod.startsWith('slight')))return null;
@@ -545,7 +592,7 @@ async function setRoute(r){P.route=r;drawPlan();if(pmap&&r.pts.length>1){pmap.in
   const mine=r;try{const e=r.elev||await elevate(r.pts);if(P.route!==mine)return;r.elev=e;$('pGain').textContent=e.gain;lineChart($('pProf'),e.xs,e.ys,{fmtY:v=>Math.round(v)+' m'})}catch(e){$('pGain').textContent='–'}}
 /* ---- boucles : vraie boucle, le moins de passages en double possible ---- */
 function resample(pts,step){const o=[pts[0]];let acc=0;for(let i=1;i<pts.length;i++){const A=pts[i-1],B=pts[i],d=hav(A,B);if(!d)continue;let t=step-acc;
-  while(t<=d){o.push([A[0]+(B[0]-A[0])*t/d,A[1]+(B[1]-A[1])*t/d]);t+=step}acc=(acc+d)%step}o.push(pts[pts.length-1]);return o}
+  while(t<=d){const f=t/d,q=[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f];if(A.length>2&&A[2]!=null&&B[2]!=null)q.push(A[2]+(B[2]-A[2])*f);o.push(q);t+=step}acc=(acc+d)%step}o.push(pts[pts.length-1]);return o}
 function trimSpurs(q){ // coupe les allers-retours et petites raquettes (retour au même point peu après)
   const c=cumul(q),win=Math.min(1200,c[c.length-1]*0.22);let out=[],i=0;
   while(i<q.length){let cut=-1;for(let j=i+4;j<q.length&&c[j]-c[i]<=win;j++)if(hav(q[i],q[j])<12)cut=j;
@@ -561,8 +608,40 @@ async function loopCandidate(start,brg,r,n){const c=dest(start,brg,r),wps=[start
   const res=await routeVia(wps,true);let q=trimSpurs(resample(res.pts,10));const dist=cumul(q).pop();
   const turns=res.turns.filter(t=>q.some(p=>hav(p,t.p)<15));return{pts:q,dist,turns,overlap:overlapRatio(q),brg,r,n}}
 const loopScore=(c,target)=>c.overlap*3+Math.abs(c.dist-target)/target;
+/* ---- boucles OpenRouteService (clé facultative) : choix du terrain, altitude incluse ---- */
+const ORS_T={bitume:['foot-walking',null],mixte:['foot-walking',{green:.5,quiet:.5}],nature:['foot-hiking',{green:1,quiet:1}]};
+const ORS_TURN={0:'left',1:'right',2:'sharp left',3:'sharp right',4:'slight left',5:'slight right',9:'uturn'},NATSURF=new Set([2,8,9,10,11,12,15,16,17,18]);
+async function orsRoute(start,len,seed,terrain){const [prof,w]=ORS_T[terrain]||ORS_T.mixte;
+  const body={coordinates:[[+start[1].toFixed(6),+start[0].toFixed(6)]],elevation:true,instructions:true,language:'fr',extra_info:['surface'],options:{round_trip:{length:Math.round(len),points:len<4000?4:5,seed}}};
+  if(w)body.options.profile_params={weightings:w};
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),20000);let r;
+  try{r=await fetch(`https://api.openrouteservice.org/v2/directions/${prof}/geojson`,{method:'POST',headers:{Authorization:S.orsKey.trim(),'Content-Type':'application/json',Accept:'application/geo+json'},body:JSON.stringify(body),signal:c.signal})}finally{clearTimeout(to)}
+  if(!r.ok){const e=new Error('ors '+r.status);e.status=r.status;throw e}
+  const f=((await r.json()).features||[])[0];if(!f)throw new Error('noroute');
+  const co=f.geometry.coordinates,raw=co.map(x=>[x[1],x[0],x[2]]),turns=[];
+  for(const sg of f.properties.segments||[])for(const st of sg.steps||[]){const x=co[(st.way_points||[])[0]];if(!x)continue;const p=[x[1],x[0]],nm=st.name&&st.name!=='-'?` sur ${st.name}`:'';
+    if(st.type===7)turns.push({p,d:'round',t:`Au rond-point, prends la ${ORD[st.exit_number|0]||'prochaine'} sortie${nm}`});
+    else if(ORS_TURN[st.type]){const m=ORS_TURN[st.type];turns.push({p,d:m,t:m==='uturn'?'Fais demi-tour':`Tourne ${MOD[m]}${nm}`})}}
+  const cr=cumul(raw);let nat=0;for(const [a,b,v] of ((f.properties.extras||{}).surface||{}).values||[])if(NATSURF.has(v))nat+=cr[Math.min(b,cr.length-1)]-cr[a];
+  const q=trimSpurs(resample(raw,10)),cq=cumul(q),dist=cq[cq.length-1];
+  let elev=null;if(q.every(p=>p[2]!=null)){const n=Math.min(100,q.length),xs=[],ys=[];let j=0;
+    for(let i=0;i<n;i++){const d=dist*i/(n-1||1);while(j<cq.length-1&&cq[j]<d)j++;xs.push(d);ys.push(Math.round(q[j][2]*10)/10)}
+    let g=0;for(let i=1;i<ys.length;i++)if(ys[i]>ys[i-1])g+=ys[i]-ys[i-1];elev={xs,ys,gain:Math.round(g)}}
+  const pts=q.map(p=>[p[0],p[1]]);
+  return{pts,dist,turns:turns.filter(t=>pts.some(p=>hav(p,t.p)<15)),overlap:overlapRatio(pts),elev,nat:nat/(cr[cr.length-1]||1),len,seed}}
+async function orsLoop(start,target,terrain){
+  const first=await Promise.allSettled([0,1,2].map(i=>orsRoute(start,target*0.95,P.seed*3+i+1,terrain)));
+  const ok=first.filter(x=>x.status==='fulfilled').map(x=>x.value);if(!ok.length)throw first[0].reason;
+  let best=ok.sort((a,b)=>loopScore(a,target)-loopScore(b,target))[0];
+  for(let k=0;k<2;k++){if(Math.abs(best.dist-target)/target<0.05)break;busy(true,`Ajustement de la distance… (${k+2}/3)`);
+    try{const c=await orsRoute(start,best.len*target/best.dist,best.seed,terrain);if(loopScore(c,target)<loopScore(best,target))best=c}catch(e){if(e.status===429)break}}
+  return best}
 async function genLoop(newSeed){if(P.busy||!P.start)return;if(newSeed)P.seed++;const km=+$('pKm').value,target=km*1000;
-  busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);
+  busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);let why='';
+  if((S.orsKey||'').trim()){try{const b=await orsLoop(P.start,target,S.terrain);const pc=Math.round(b.overlap*100),nt=Math.round(b.nat*100);
+      busy(false,`Boucle de ${fmtK(b.dist)} km${S.terrain!=='bitume'&&nt>=5?`, ${nt} % sur chemins`:''}, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
+      $('bAgain').disabled=false;P.segs=[];setRoute({pts:b.pts,dist:b.dist,turns:b.turns,elev:b.elev});return}
+    catch(e){why=e.status===401||e.status===403?'Clé OpenRouteService refusée (vérifie-la dans Réglages). ':e.status===429?'Quota OpenRouteService atteint pour aujourd\'hui. ':'';busy(true,'Calcul avec le service de secours…')}}
   const n=km<3?4:km<10?5:6,r0=target/(2*Math.PI)*0.7,base=(P.seed*83+Math.random()*30)%360;
   try{const first=await Promise.allSettled([0,120,240].map(o=>loopCandidate(P.start,(base+o)%360,r0,n)));
     const ok=first.filter(x=>x.status==='fulfilled').map(x=>x.value);if(!ok.length)throw new Error('none');
@@ -570,14 +649,14 @@ async function genLoop(newSeed){if(P.busy||!P.start)return;if(newSeed)P.seed++;c
     for(let k=0;k<3;k++){const err=Math.abs(best.dist-target)/target;if(err<0.06&&best.overlap<0.05)break;busy(true,`Ajustement de la boucle… (${k+2}/4)`);
       try{const c=await loopCandidate(P.start,best.brg+(Math.random()*20-10),best.r*target/best.dist,best.n);if(loopScore(c,target)<loopScore(best,target))best=c}catch(e){}}
     const pc=Math.round(best.overlap*100);
-    busy(false,`Boucle de ${fmtK(best.dist)} km, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
+    busy(false,`${why}Boucle de ${fmtK(best.dist)} km, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
     $('bAgain').disabled=false;P.segs=[];setRoute({pts:best.pts,dist:best.dist,turns:best.turns})}
-  catch(e){busy(false,'Impossible de calculer une boucle (connexion ?). Essaie le mode Dessiner.')}}
+  catch(e){busy(false,why+'Impossible de calculer une boucle (connexion ?). Essaie le mode Dessiner.')}}
 $('pModes').onclick=e=>{const b=e.target.closest('button');if(!b)return;P.mode=b.dataset.p;for(const x of $('pModes').children)x.classList.toggle('on',x===b);
   const sv=P.mode==='saved';$('pBuild').style.display=sv?'none':'block';$('pSaved').style.display=sv?'block':'none';$('pLoop').style.display=P.mode==='loop'?'block':'none';$('pDraw').style.display=P.mode==='draw'?'block':'none';
   if(sv)return renderRoutes();P.route=null;P.segs=[];P.wps=P.mode==='draw'&&P.start?[P.start]:[];$('pSum').style.display='none';drawPlan();pmap&&setTimeout(()=>pmap.invalidateSize(),50)};
 $('pKm').oninput=()=>$('pKmV').textContent=fmt1(+$('pKm').value).replace(',0','')+' km';
-$('bGen').onclick=()=>genLoop(false);$('bAgain').onclick=()=>genLoop(true);
+$('bGen').onclick=()=>genLoop(false);$('pTerrain').value=S.terrain||'mixte';$('pTerrain').onchange=()=>{S.terrain=$('pTerrain').value;save(SKEY,S)};$('bAgain').onclick=()=>genLoop(true);
 $('bUndo').onclick=()=>{if(P.busy||P.wps.length<2)return;P.wps.pop();P.segs.pop();combine()};
 $('bClear').onclick=()=>{P.wps=P.start?[P.start]:[];P.segs=[];combine()};
 $('bClose').onclick=()=>{if(P.wps.length>1&&!P.busy)addWp(P.wps[0])};
@@ -1134,8 +1213,8 @@ $('bImport').onclick=()=>{const t=$('dataTxt');if(t.style.display!=='block'||!t.
     save(KEY,runs);save(RKEY,routes);$('bImport').textContent='Importé ✓'}catch(e){$('bImport').textContent='Format invalide'}};
 
 /* =================== NAVIGATION, DIALOGUE, DÉMARRAGE =================== */
-function show(v){for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='v-'+v);for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v||(v==='detail'&&b.dataset.v==='hist'));
-  if(v==='hist')renderHist();if(v==='stats'){renderStats();renderPlan()}if(v==='set')renderShoes();if(v==='prog')renderPlan();if(v==='plan')initPlan();if(v==='run'&&map)setTimeout(()=>map.invalidateSize(),50);window.scrollTo(0,0)}
+function show(v){for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='v-'+v);for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v||(v==='detail'&&b.dataset.v==='hist')||(v==='coach'&&b.dataset.v==='prog'));
+  if(v==='hist')renderHist();if(v==='stats'){renderStats();renderPlan()}if(v==='set')renderShoes();if(v==='prog')renderPlan();if(v==='coach')renderCoach();if(v==='plan')initPlan();if(v==='run'&&map)setTimeout(()=>map.invalidateSize(),50);window.scrollTo(0,0)}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 let onYes=null,onNo=null;
 function ask(t,yes,o={}){$('mText').textContent=t;$('mBody').innerHTML=o.body||'';$('mYes').textContent=o.yes||'OK';$('mNo').textContent=o.no||'Annuler';$('mNo').style.display=o.noBtn===false?'none':'';onYes=yes;onNo=o.onNo||null;$('modal').classList.add('on')}
@@ -1155,8 +1234,91 @@ if(live&&live.state&&live.state!=='idle'&&Date.now()-live.saved<6*3600e3&&live.d
     if(R.state==='running')R.lastTick=saved;mode=R.mode;if(line)line.setLatLngs(R.pts.map(p=>[p[0],p[1]]));if(routeLine&&R.route)routeLine.setLatLngs(R.route.pts);
     if(R.goal)$('goalProg').style.display='block';renderLiveSplits();startGPS();wake();setCtrl();loop=setInterval(tick,500);say('Course reprise')},
     {yes:'Reprendre',no:'Enregistrer telle quelle',onNo:()=>{const {routeRef,saved,...st}=live;Object.assign(R,fresh(),st);R.route=null;R.state='paused';R.lastTick=Date.now();finish()}})}
+/* =================== services connectés (clés stockées sur l'appareil) =================== */
+function keysUI(){const o=!!(S.orsKey||'').trim(),m=!!(S.mtKey||'').trim();
+  for(const e of document.querySelectorAll('.orsOnly'))e.style.display=o?'':'none';for(const e of document.querySelectorAll('.mtOnly'))e.style.display=m?'':'none'}
+for(const [id,k] of [['sOrsKey','orsKey'],['sMtKey','mtKey'],['sAiKey','aiKey']]){const el=$(id);el.value=S[k]||'';
+  el.onchange=()=>{S[k]=el.value.replace(/\s+/g,'');el.value=S[k];save(SKEY,S);keysUI();if(k==='mtKey')retile();$({orsKey:'kOrs',mtKey:'kMt',aiKey:'kAi'}[k]).textContent=''}}
+$('sMtStyle').value=S.mtStyle||'outdoor';$('sMtStyle').onchange=()=>{S.mtStyle=$('sMtStyle').value;save(SKEY,S);retile()};keysUI();
+const kst=(id,ok,t)=>{const e=$(id);e.className='kst '+(ok?'ok':ok===false?'ko':'');e.textContent=t};
+async function testKeys(){const tasks=[];
+  if(S.orsKey){kst('kOrs',null,'Vérification…');tasks.push(fetch('https://api.openrouteservice.org/v2/directions/foot-walking?api_key='+encodeURIComponent(S.orsKey)+'&start=2.3522,48.8566&end=2.3540,48.8575')
+    .then(r=>r.ok?kst('kOrs',true,'✓ Clé OpenRouteService valide'):kst('kOrs',false,r.status===429?'Quota du jour atteint, réessaie demain':'✕ Clé refusée ('+r.status+')')).catch(()=>kst('kOrs',false,'Pas de connexion')))}
+  if(S.mtKey){kst('kMt',null,'Vérification…');tasks.push(fetch('https://api.maptiler.com/maps/outdoor-v2/256/0/0/0.png?key='+encodeURIComponent(S.mtKey))
+    .then(r=>r.ok?kst('kMt',true,'✓ Clé MapTiler valide'):kst('kMt',false,'✕ Clé refusée ('+r.status+')')).catch(()=>kst('kMt',false,'Pas de connexion')))}
+  if(S.aiKey){kst('kAi',null,'Vérification…');tasks.push(aiClient().then(c=>c.models.retrieve(AI_MODEL)).then(()=>kst('kAi',true,'✓ Clé Claude valide')).catch(e=>kst('kAi',false,aiErr(e))))}
+  if(!tasks.length)kst('kOrs',null,'Colle d\'abord une clé ci-dessus.');await Promise.all(tasks)}
+$('bKeyTest').onclick=testKeys;
+$('bKeyHelp').onclick=()=>ask('Obtenir les clés',null,{yes:'OK',noBtn:false,body:`<h3>Boucles intelligentes (gratuit)</h3><ol><li>Va sur <b>openrouteservice.org</b> › Sign up, crée un compte.</li><li>Dans ton tableau de bord, crée un « Token » (Standard, gratuit).</li><li>Copie-le et colle-le ici.</li></ol><p>Tu choisis ensuite le terrain dans Parcours › Boucle auto : parcs et chemins, rues, ou un peu de tout. Gratuit jusqu'à 2 000 calculs par jour.</p>
+<h3>Belles cartes (gratuit)</h3><ol><li>Va sur <b>cloud.maptiler.com</b>, crée un compte gratuit.</li><li>Menu « API keys » : copie la clé par défaut.</li><li>Colle-la ici.</li></ol><p>Cartes avec relief et chemins, mode sombre automatique. Gratuit pour un usage perso.</p>
+<h3>Coach IA (payant à l'usage)</h3><ol><li>Va sur <b>console.anthropic.com</b>, crée un compte et ajoute un peu de crédit (5 $ suffisent pour des centaines de questions).</li><li>Menu « API keys » › Create key.</li><li>Colle la clé ici. Tu peux fixer une limite de dépense mensuelle dans la console.</li></ol><p>Compte environ 1 à 3 centimes par réponse. La clé reste sur ce téléphone : ne la partage pas.</p>`});
+
+/* =================== coach IA (Claude) =================== */
+const AI_MODEL='claude-opus-5-5',CKEY='foulee.coach';
+let sdkP=null,aiC=null,aiKeyUsed='',coachBusy=false,CH=load(CKEY,{msgs:[]});
+async function aiClient(){if(!sdkP)sdkP=import('./lib/anthropic-sdk.min.mjs').then(m=>m.Anthropic).catch(e=>{sdkP=null;throw e});const A=await sdkP;
+  if(!aiC||aiKeyUsed!==S.aiKey){aiC=new A({apiKey:S.aiKey,dangerouslyAllowBrowser:true,maxRetries:2});aiKeyUsed=S.aiKey}return aiC}
+function aiErr(e){const s=e&&e.status;if(s===401)return'✕ Clé Claude refusée : vérifie-la dans Réglages.';if(s===403)return'✕ Cette clé n\'a pas accès au coach.';if(s===429)return'Trop de questions d\'un coup : attends une minute.';
+  if(s===400&&/credit|balance/i.test(e.message||''))return'Plus de crédit sur ton compte Claude : recharge-le sur console.anthropic.com.';if(s===529||s>=500)return'Le service est surchargé, réessaie dans un instant.';
+  if(!s)return navigator.onLine===false?'Pas de connexion internet.':'Connexion au coach impossible. Réessaie.';return'Erreur ('+s+') : '+String(e.message||'').slice(0,120)}
+const AI_SYS=`Tu es le coach de course à pied intégré à Foulée, une appli pour débutantes. Tu parles à une coureuse débutante, en français, en la tutoyant, au féminin.
+Ton style : chaleureux, encourageant, concret et bref. Réponds en 2 à 6 phrases courtes, ou une petite liste à puces si c'est plus clair. Pas de titres. Mets en **gras** l'essentiel. Pas de jargon : si un mot technique est utile, explique-le en quelques mots.
+Tu reçois en contexte son profil, l'état de son programme (Foulée l'adapte tout seul : une étape est validée après 3 séances réussies ; deux séances ratées ou une pause d'une semaine font revenir en arrière) et le résumé de ses dernières courses. Sers-t'en pour personnaliser : cite ses vrais chiffres quand c'est utile. N'invente aucune donnée absente du contexte.
+Principes : courir lentement (test de la parole), régularité plutôt qu'intensité, repos indispensable, progression douce, renforcement 2 fois par semaine, écouter son corps. Ne propose pas de remplacer le programme de Foulée ; tu peux conseiller de refaire une séance, de ralentir ou de se reposer.
+Santé : tu n'es pas médecin et tu ne poses pas de diagnostic. Courbatures et petite fatigue : rassure et conseille. Douleur qui dure plus de quelques jours, qui fait boiter, douleur articulaire ou osseuse localisée : conseille d'arrêter de courir et de consulter. Douleur dans la poitrine, malaise, essoufflement anormal, palpitations : dis-lui d'arrêter immédiatement et d'appeler le 15 (ou le 112) si ça ne passe pas vite. Grossesse, maladie ou traitement : avis médical d'abord.
+Si la question n'a rien à voir avec le sport, la santé ou le bien-être, réponds gentiment en une phrase et ramène vers la course.`;
+const dfmt=t=>new Date(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const FEEL=['non renseigné','très facile','facile','moyen','dur','à fond'];
+function runLine(r){const pace=r.dist>0?fmtP(r.dur/(r.dist/1000)):'–';
+  return `- ${dfmt(r.start)} : ${fmtK(r.dist)} km en ${fmtT(r.dur)} (allure ${pace} /km)${r.gain?`, D+ ${r.gain} m`:''}${r.hrAvg?`, FC moyenne ${r.hrAvg} (max ${r.hrMax})`:''}, ressenti ${FEEL[r.feel||0]}${r.progLab?`, séance du programme « ${r.progLab} » ${r.progOk?'réussie':'écourtée'}`:''}${r.note?`, note : « ${String(r.note).slice(0,200)} »`:''}`}
+function coachCtx(run){const L=[`Date : ${dfmt(Date.now())}.`],p=[];
+  if(S.age)p.push(S.age+' ans');if(S.weight)p.push(S.weight+' kg');if(S.height)p.push(S.height+' cm');const hm=S.hrmax||(S.age?220-S.age:0);if(hm)p.push('FC max '+hm+(S.hrmax?'':' (estimée)'));
+  L.push('Profil : '+(p.length?p.join(', '):'non renseigné')+'.');
+  if(S.prog){const ps=progState(),se=runSession(ps.st,ps.cnt);L.push(`Programme : commencé le ${dfmt(S.prog.start)}. Étape ${ps.st+1} sur ${STAGES.length} « ${ps.stage.t} », ${ps.cnt} séance(s) réussie(s) sur 3 pour la valider. Prochaine séance : ${se.lab} (${Math.round(se.total/60)} min avec échauffement et retour au calme).${ps.note?' '+ps.note:''}`);
+    const ss=SESS.slice(-6).map(x=>`${dfmt(x.t)} (${x.type})`);if(ss.length)L.push('Séances de renforcement/mobilité récentes : '+ss.join(', ')+'.')}
+  else L.push('Programme : pas encore commencé (elle peut le lancer dans l\'onglet Programme).');
+  const rs=runs.slice(0,8);L.push(rs.length?`Ses ${rs.length} dernières courses (la plus récente d'abord), ${runs.length} en tout :\n`+rs.map(runLine).join('\n'):'Aucune course enregistrée pour l\'instant.');
+  const wk=runs.filter(r=>Date.now()-r.start<7*864e5).reduce((a,r)=>a+r.dist,0);L.push(`Cette semaine : ${fmtK(wk)} km.`);
+  if(run){const sp=(run.splits||[]).map((t,i)=>`km ${i+1} : ${fmtP(t)}`).join(', ');
+    L.push(`\nCourse à analyser :\n${runLine(run)}${sp?`\nTemps au km : ${sp}.`:''}${run.hrZ?`\nTemps par zone cardio (Z1 à Z5, en secondes) : ${run.hrZ.join(', ')}.`:''}${run.laps&&run.laps.length?`\nTours : ${run.laps.map(l=>fmtK(l.d)+' km en '+fmtT(l.t)).join(', ')}.`:''}`)}
+  return L.join('\n')}
+function md(t){const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n');let h='',ul=false,para=[];
+  const flush=()=>{if(para.length){h+='<p>'+para.join('<br>')+'</p>';para=[]}};
+  for(const l of lines){const m=l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);if(m){flush();if(!ul){h+='<ul>';ul=true}h+='<li>'+m[1]+'</li>';continue}
+    if(ul){h+='</ul>';ul=false}if(!l.trim()){flush();continue}para.push(l.replace(/^#+\s*/,''))}
+  flush();if(ul)h+='</ul>';return h}
+const aiText=c=>typeof c==='string'?c:(c||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+const CHIPS=['Comment se passe mon programme ?','J\'ai des courbatures, je cours quand même ?','Que manger avant de courir ?','Comment mieux respirer en courant ?','Je n\'ai pas envie aujourd\'hui…'];
+function renderCoach(){const has=!!S.aiKey;$('coachNoKey').style.display=has?'none':'block';$('coachForm').style.display=has?'flex':'none';
+  const box=$('chat');box.innerHTML=CH.msgs.map(m=>m.role==='user'?`<div class="msg me">${esc(m.show||m.content)}</div>`:`<div class="msg ai">${md(aiText(m.content))}</div>`).join('');
+  if(has&&!CH.msgs.length)box.innerHTML='<div class="msg ai"><p>Salut ! Je suis ton coach. Pose-moi n\'importe quelle question sur la course, ton programme ou tes sensations : je connais tes séances et tes courses.</p></div>';
+  $('chips').innerHTML=has&&!coachBusy&&CH.msgs.length<2?(runs.length?['Analyse ma dernière course',...CHIPS]:CHIPS).map(c=>`<button type="button">${esc(c)}</button>`).join(''):'';
+  $('bCoachNew').style.display=CH.msgs.length?'':'none';$('bCoachSend').disabled=coachBusy}
+async function coachAsk(q,run){q=q.trim();if(!q||coachBusy||!S.aiKey)return;if(/^analyse ma dernière course/i.test(q)&&!run&&runs[0])run=runs[0];
+  if(run||CH.msgs.length>=40)CH={msgs:[]};
+  const content=CH.msgs.length?q:`<contexte>\n${coachCtx(run)}\n</contexte>\n\n${q}`;CH.msgs.push({role:'user',content,show:q});coachBusy=true;renderCoach();
+  const box=$('chat'),b=document.createElement('div');b.className='msg ai';b.innerHTML='<span class="spin"></span>';box.appendChild(b);b.scrollIntoView({block:'end',behavior:'smooth'});
+  let ok=false;
+  try{const c=await aiClient();
+    const st=c.beta.messages.stream({model:AI_MODEL,max_tokens:8000,system:AI_SYS,output_config:{effort:'low'},betas:['server-side-fallback-2026-07-01'],fallbacks:'default',messages:CH.msgs.map(({role,content})=>({role,content}))});
+    st.on('text',(d,snap)=>{b.innerHTML=md(snap)});
+    const fm=await st.finalMessage();
+    if(fm.stop_reason==='refusal'){b.className='msg err';b.textContent='Le coach ne peut pas répondre à cette question. Reformule-la ou pose-en une autre.';CH.msgs.pop()}
+    else{CH.msgs.push({role:'assistant',content:fm.content});ok=true;b.innerHTML=md(aiText(fm.content))+(fm.stop_reason==='max_tokens'?'<p>…</p>':'')}}
+  catch(e){CH.msgs.pop();b.className='msg err';b.textContent=aiErr(e)}
+  coachBusy=false;save(CKEY,CH);const keep=b.outerHTML;renderCoach();if(!ok){$('chat').insertAdjacentHTML('beforeend',keep);if(!$('coachIn').value)$('coachIn').value=q}}
+$('coachForm').onsubmit=e=>{e.preventDefault();const q=$('coachIn').value;$('coachIn').value='';coachAsk(q)};
+$('coachIn').oninput=e=>{const t=e.target;t.style.height='50px';t.style.height=Math.min(140,t.scrollHeight)+'px'};
+$('coachIn').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('coachForm').requestSubmit()}};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b)coachAsk(b.textContent)};
+$('bCoachNew').onclick=()=>{if(coachBusy)return;CH={msgs:[]};save(CKEY,CH);renderCoach()};
+$('bCoachOpen').onclick=()=>show('coach');$('bCoachSet').onclick=()=>{show('set');setTimeout(()=>$('sAiKey').scrollIntoView({block:'center'}),100)};
+let coachFrom='prog';$('bCoachBack').onclick=()=>coachFrom==='detail'&&cur?openDetail(cur.id):show('prog');
+$('bCoachRun').onclick=()=>{if(!cur)return;coachFrom='detail';show('coach');if(S.aiKey)coachAsk('Analyse cette course : qu\'est-ce qui s\'est bien passé et que faire la prochaine fois ?',cur)};
+$('bCoachOpen').addEventListener('click',()=>coachFrom='prog');
+
 // accès pour les scripts de test et de génération de la voix
-window.__F={say,STAGES,sessionOf,coachMsg,TIPS,CHEER,MOD,lc,kmWords,timeWords,paceWords,durWords,startWork,endWork,vPlan,vNorm,get S(){return S}};
+window.__F={say,STAGES,sessionOf,coachMsg,TIPS,CHEER,MOD,lc,kmWords,timeWords,paceWords,durWords,startWork,endWork,vPlan,vNorm,coachCtx,md,orsRoute,genLoop,P,get S(){return S},get CH(){return CH}};
 }
 </script>
 </body>
