@@ -615,7 +615,7 @@ async function orsRoute(start,len,seed,terrain){const [prof,w]=ORS_T[terrain]||O
   const body={coordinates:[[+start[1].toFixed(6),+start[0].toFixed(6)]],elevation:true,instructions:true,language:'fr',extra_info:['surface'],options:{round_trip:{length:Math.round(len),points:len<4000?4:5,seed}}};
   if(w)body.options.profile_params={weightings:w};
   const c=new AbortController(),to=setTimeout(()=>c.abort(),20000);let r;
-  try{r=await fetch(`https://api.openrouteservice.org/v2/directions/${prof}/geojson`,{method:'POST',headers:{Authorization:S.orsKey.trim(),'Content-Type':'application/json',Accept:'application/geo+json'},body:JSON.stringify(body),signal:c.signal})}finally{clearTimeout(to)}
+  try{r=await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${prof}/geojson`,{method:'POST',headers:{Authorization:S.orsKey.trim(),'Content-Type':'application/json',Accept:'application/geo+json'},body:JSON.stringify(body),signal:c.signal})}finally{clearTimeout(to)}
   if(!r.ok){const e=new Error('ors '+r.status);e.status=r.status;throw e}
   const f=((await r.json()).features||[])[0];if(!f)throw new Error('noroute');
   const co=f.geometry.coordinates,raw=co.map(x=>[x[1],x[0],x[2]]),turns=[];
@@ -1242,8 +1242,8 @@ for(const [id,k] of [['sOrsKey','orsKey'],['sMtKey','mtKey'],['sAiKey','aiKey']]
 $('sMtStyle').value=S.mtStyle||'outdoor';$('sMtStyle').onchange=()=>{S.mtStyle=$('sMtStyle').value;save(SKEY,S);retile()};keysUI();
 const kst=(id,ok,t)=>{const e=$(id);e.className='kst '+(ok?'ok':ok===false?'ko':'');e.textContent=t};
 async function testKeys(){const tasks=[];
-  if(S.orsKey){kst('kOrs',null,'Vérification…');tasks.push(fetch('https://api.openrouteservice.org/v2/directions/foot-walking?api_key='+encodeURIComponent(S.orsKey)+'&start=2.3522,48.8566&end=2.3540,48.8575')
-    .then(r=>r.ok?kst('kOrs',true,'✓ Clé OpenRouteService valide'):kst('kOrs',false,r.status===429?'Quota du jour atteint, réessaie demain':'✕ Clé refusée ('+r.status+')')).catch(()=>kst('kOrs',false,'Pas de connexion')))}
+  if(S.orsKey){kst('kOrs',null,'Vérification…');tasks.push(fetch('https://api.heigit.org/openrouteservice/v2/directions/foot-walking?api_key='+encodeURIComponent(S.orsKey)+'&start=2.3522,48.8566&end=2.3540,48.8575')
+    .then(r=>r.ok?kst('kOrs',true,'✓ Clé OpenRouteService valide'):kst('kOrs',false,r.status===429?'Quota du jour atteint, réessaie demain':'✕ Clé refusée ('+r.status+')')).catch(()=>kst('kOrs',false,'Service injoignable : vérifie ta connexion')))}
   if(S.mtKey){kst('kMt',null,'Vérification…');tasks.push(fetch('https://api.maptiler.com/maps/outdoor-v2/256/0/0/0.png?key='+encodeURIComponent(S.mtKey))
     .then(r=>r.ok?kst('kMt',true,'✓ Clé MapTiler valide'):kst('kMt',false,'✕ Clé refusée ('+r.status+')')).catch(()=>kst('kMt',false,'Pas de connexion')))}
   if(S.aiKey){kst('kAi',null,'Vérification…');tasks.push(aiClient().then(c=>c.models.retrieve(AI_MODEL)).then(()=>kst('kAi',true,'✓ Clé Claude valide')).catch(e=>kst('kAi',false,aiErr(e))))}
