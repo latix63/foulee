@@ -653,8 +653,8 @@ function rings(segs){segs=segs.filter(s=>s.length>1);const out=[],eq=(a,b)=>Math
       if(eq(r[r.length-1],s[0]))r=r.concat(s.slice(1));else if(eq(r[r.length-1],s[s.length-1]))r=r.concat(s.slice(0,-1).reverse());else continue;segs.splice(i,1);grew=true;break}}out.push(r)}return out}
 /* ---- boucles OpenRouteService (clé facultative) : choix du terrain, altitude incluse ---- */
 // « Rues » : le profil piéton adore les chemins, on mélange donc avec le profil vélo de route (goudron uniquement) et on pénalise tout ce qui n'est pas goudronné
-const ORS_T={bitume:[['cycling-road',null],['foot-walking',{quiet:.3}]],mixte:[['foot-walking',{green:.5,quiet:.5}]],nature:[['foot-hiking',{green:1,quiet:1}],['foot-walking',{green:1,quiet:1}]]};
-const terrScore=(c,target,terrain)=>loopScore(c,target)+(terrain==='bitume'?2*c.nat:terrain==='nature'?1.5*(1-c.nat):0);
+const ORS_T={bitume:[['cycling-road',null],['cycling-road',null],['cycling-road',null],['foot-walking',{quiet:.3}]],mixte:[['foot-walking',{green:.5,quiet:.5}]],nature:[['foot-hiking',{green:1,quiet:1}],['foot-walking',{green:1,quiet:1}]]};
+const terrScore=(c,target,terrain)=>loopScore(c,target)+(terrain==='bitume'?6*c.nat:terrain==='nature'?1.5*(1-c.nat):0);
 const ORS_TURN={0:'left',1:'right',2:'sharp left',3:'sharp right',4:'slight left',5:'slight right',9:'uturn'},NATSURF=new Set([2,8,9,10,11,12,15,16,17,18]);
 async function orsRoute(start,len,seed,terrain,pi=0,avoid=AVOID.polys){const L=ORS_T[terrain]||ORS_T.mixte,[prof,w]=L[pi%L.length];
   const body={coordinates:[[+start[1].toFixed(6),+start[0].toFixed(6)]],elevation:true,instructions:true,language:'fr',extra_info:['surface','waytype'],options:{round_trip:{length:Math.round(len),points:len<4000?4:5,seed}}};
@@ -678,18 +678,21 @@ async function orsRoute(start,len,seed,terrain,pi=0,avoid=AVOID.polys){const L=O
     let g=0;for(let i=1;i<ys.length;i++)if(ys[i]>ys[i-1])g+=ys[i]-ys[i-1];elev={xs,ys,gain:Math.round(g)}}
   const pts=q.map(p=>[p[0],p[1]]);
   return{pts,dist,turns:turns.filter(t=>pts.some(p=>hav(p,t.p)<15)),overlap:overlapRatio(pts),zone:zoneFrac(pts),elev,nat:nat/(cr[cr.length-1]||1),len,seed,pi}}
-async function orsLoop(start,target,terrain){await avoidZones(start,target/2+1500);
-  let first=await Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,P.seed*4+(i>>1)+1,terrain,i)));
-  if(AVOID.polys.length&&first.every(x=>x.status==='rejected'&&x.reason.status===400))first=await Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,P.seed*4+(i>>1)+1,terrain,i,[])));
+const PROFN={'cycling-road':'vélo de route','foot-walking':'piéton','foot-hiking':'randonnée'};
+async function orsLoop(start,target,terrain){await avoidZones(start,target/2+1500);const L=(ORS_T[terrain]||ORS_T.mixte).length;
+  const seedOf=i=>P.seed*4+(L>=4?i:i>>1)+1,run=av=>Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,seedOf(i),terrain,i,av)));
+  let first=await run(AVOID.polys);
+  if(AVOID.polys.length&&first.every(x=>x.status==='rejected'&&x.reason.status===400))first=await run([]);
+  const D=P.dbg={terrain,target,zones:AVOID.polys.length,c:first.map((x,i)=>{const pr=(ORS_T[terrain]||ORS_T.mixte)[i%L][0];return x.status==='fulfilled'?{pr,d:x.value.dist,nat:x.value.nat,ov:x.value.overlap,zone:x.value.zone,sc:terrScore(x.value,target,terrain)}:{pr,err:String(x.reason&&(x.reason.status||x.reason.message)||x.reason)}})};
   const ok=first.filter(x=>x.status==='fulfilled').map(x=>x.value);if(!ok.length)throw first[0].reason;
   let best=ok.sort((a,b)=>terrScore(a,target,terrain)-terrScore(b,target,terrain))[0];
   for(let k=0;k<3;k++){if(Math.abs(best.dist-target)/target<0.05&&!best.zone)break;busy(true,`Ajustement de la distance… (${k+2}/4)`);
-    try{const c=await orsRoute(start,best.len*target/best.dist,best.seed,terrain,best.pi);if(terrScore(c,target,terrain)<terrScore(best,target,terrain))best=c}catch(e){if(e.status===429)break}}
-  return best}
+    try{const c=await orsRoute(start,best.len*target/best.dist,best.seed,terrain,best.pi);P.dbg.c.push({pr:'ajust. '+PROFN[(ORS_T[terrain]||ORS_T.mixte)[best.pi%L][0]],d:c.dist,nat:c.nat,ov:c.overlap,zone:c.zone,sc:terrScore(c,target,terrain)});if(terrScore(c,target,terrain)<terrScore(best,target,terrain))best=c}catch(e){if(e.status===429)break}}
+  P.dbg.best=best.dist;return best}
 async function genLoop(newSeed){if(P.busy||!P.start)return;if(newSeed)P.seed++;const km=+$('pKm').value,target=km*1000;
   busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);let why='';await avoidZones(P.start,target/2+1500);
   if((S.orsKey||'').trim()){try{const b=await orsLoop(P.start,target,S.terrain);const pc=Math.round(b.overlap*100),nt=Math.round(b.nat*100);
-      busy(false,`${b.zone>0?'⚠ Cette boucle traverse une zone interdite (aéroport ou terrain militaire) : prends « Autre proposition ». ':''}Boucle de ${fmtK(b.dist)} km${S.terrain==='bitume'?(nt<=3?', tout sur route goudronnée':`, dont ${nt} % de chemins (pas mieux trouvé autour)`):nt>=5?`, ${nt} % sur chemins`:''}, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
+      busy(false,`${b.zone>0?'⚠ Cette boucle traverse une zone interdite (aéroport ou terrain militaire) : prends « Autre proposition ». ':''}Boucle de ${fmtK(b.dist)} km${S.terrain==='bitume'?(nt<=3?', tout sur route goudronnée':`, dont ${nt} % de chemins (pas mieux trouvé autour)`):nt>=5?`, ${nt} % sur chemins`:''}, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ». (Touche ce texte pour les détails.)`);
       $('bAgain').disabled=false;P.segs=[];setRoute({pts:b.pts,dist:b.dist,turns:b.turns,elev:b.elev});return}
     catch(e){why=e.status===401||e.status===403?'Clé OpenRouteService refusée (vérifie-la dans Réglages). ':e.status===429?'Quota OpenRouteService atteint pour aujourd\'hui. ':'';busy(true,'Calcul avec le service de secours…')}}
   const n=km<3?4:km<10?5:6,r0=target/(2*Math.PI)*0.7,base=(P.seed*83+Math.random()*30)%360;
@@ -706,6 +709,8 @@ $('pModes').onclick=e=>{const b=e.target.closest('button');if(!b)return;P.mode=b
   const sv=P.mode==='saved';$('pBuild').style.display=sv?'none':'block';$('pSaved').style.display=sv?'block':'none';$('pLoop').style.display=P.mode==='loop'?'block':'none';$('pDraw').style.display=P.mode==='draw'?'block':'none';
   if(sv)return renderRoutes();P.route=null;P.segs=[];P.wps=P.mode==='draw'&&P.start?[P.start]:[];$('pSum').style.display='none';drawPlan();pmap&&setTimeout(()=>pmap.invalidateSize(),50)};
 $('pKm').oninput=()=>$('pKmV').textContent=fmt1(+$('pKm').value).replace(',0','')+' km';
+$('pStatus').onclick=()=>{const D=P.dbg;if(!D)return;const pc=x=>Math.round(x*100)+' %';
+  ask('Détails du calcul',null,{yes:'OK',noBtn:false,body:`<p>Terrain : ${esc(D.terrain)} · cible ${fmtK(D.target)} km · zones interdites trouvées : ${D.zones}</p><table style="width:100%;font-size:13px"><tr><th>Calcul</th><th>km</th><th>chemins</th><th>doublé</th><th>score</th></tr>${D.c.map(c=>c.err?`<tr><td>${esc(PROFN[c.pr]||c.pr)}</td><td colspan="4">échec : ${esc(c.err)}</td></tr>`:`<tr${c.d===D.best?' style="color:var(--acc)"':''}><td>${c.d===D.best?'✓ ':''}${esc(PROFN[c.pr]||c.pr)}${c.zone>0?' ⚠':''}</td><td>${fmtK(c.d)}</td><td>${pc(c.nat)}</td><td>${pc(c.ov)}</td><td>${c.sc.toFixed(2)}</td></tr>`).join('')}</table><p class="lab">✓ : la boucle choisie. Fais une capture de cet écran si quelque chose cloche.</p>`})};
 $('bGen').onclick=()=>genLoop(false);$('pTerrain').value=S.terrain||'mixte';$('pTerrain').onchange=()=>{S.terrain=$('pTerrain').value;save(SKEY,S)};$('bAgain').onclick=()=>genLoop(true);
 $('bUndo').onclick=()=>{if(P.busy||P.wps.length<2)return;P.wps.pop();P.segs.pop();combine()};
 $('bClear').onclick=()=>{P.wps=P.start?[P.start]:[];P.segs=[];combine()};
@@ -1398,7 +1403,7 @@ $('bCoachRun').onclick=()=>{if(!cur)return;coachFrom='detail';show('coach');if(S
 $('bCoachOpen').addEventListener('click',()=>coachFrom='prog');
 
 /* ---- version de l'appli et mise à jour ---- */
-const APPV='1.7 · 13 déc.';$('appVer').textContent='Foulée version '+APPV;
+const APPV='1.8 · 13 déc.';$('appVer').textContent='Foulée version '+APPV;
 async function checkUpdate(){if(R.state!=='idle'||location.protocol==='file:')return;try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(m&&m[1]!==APPV){$('appVer').textContent=`Foulée version ${APPV} · nouvelle version ${m[1]} disponible`;
     ask(`Nouvelle version de Foulée disponible (${m[1]}). Mettre à jour maintenant ?`,async()=>{try{await fetch(location.pathname,{cache:'reload'})}catch(e){}location.reload()},{yes:'Mettre à jour',no:'Plus tard'})}}catch(e){}}
