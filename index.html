@@ -627,16 +627,32 @@ function overlapRatio(q){ // part du trajet qui repasse à moins de 15 m d'un en
 async function loopCandidate(start,brg,r,n){const c=dest(start,brg,r),wps=[start];
   for(let i=1;i<=n;i++)wps.push(dest(c,(brg+180+i*360/(n+1)+(Math.random()*16-8))%360,r*(0.9+Math.random()*0.2)));wps.push(start);
   const res=await routeVia(wps,true);let q=trimSpurs(resample(res.pts,10));const dist=cumul(q).pop();
-  const turns=res.turns.filter(t=>q.some(p=>hav(p,t.p)<15));return{pts:q,dist,turns,overlap:overlapRatio(q),brg,r,n}}
-const loopScore=(c,target)=>c.overlap*3+Math.abs(c.dist-target)/target;
+  const turns=res.turns.filter(t=>q.some(p=>hav(p,t.p)<15));return{pts:q,dist,turns,overlap:overlapRatio(q),zone:zoneFrac(q),brg,r,n}}
+const loopScore=(c,target)=>c.overlap*3+Math.abs(c.dist-target)/target+(c.zone||0)*20;
+/* ---- zones interdites autour du départ (aéroports, terrains militaires) d'après OpenStreetMap ---- */
+let AVOID={key:'',polys:[]};
+function hull(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(P.length<3)return P;const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+  for(const p of P){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of P.slice().reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+  return lo.slice(0,-1).concat(up.slice(0,-1))}
+function inPoly(p,poly){let ins=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>p[0])!==(yj>p[0])&&p[1]<(xj-xi)*(p[0]-yi)/(yj-yi)+xi)ins=!ins}return ins} // poly en [lon,lat], p en [lat,lon]
+const zoneFrac=pts=>{if(!AVOID.polys.length||!pts.length)return 0;let n=0;for(const p of pts)if(AVOID.polys.some(z=>inPoly(p,z)))n++;return n/pts.length};
+async function avoidZones(start,r){const key=start.map(x=>x.toFixed(3)).join()+':'+Math.round(r/1000);if(AVOID.key===key)return AVOID.polys;
+  const a=`(around:${Math.round(r)},${start[0].toFixed(5)},${start[1].toFixed(5)})`,q=`[out:json][timeout:8];(way["aeroway"="aerodrome"]${a};relation["aeroway"="aerodrome"]${a};way["landuse"="military"]${a};relation["landuse"="military"]${a};way["aeroway"~"^(runway|taxiway|apron)$"]${a};);out geom;`;
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),9000);
+  try{const r2=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal});if(!r2.ok)throw 0;
+    const polys=[];for(const e of (await r2.json()).elements||[]){const pts=(e.geometry||[]).concat(...(e.members||[]).filter(m=>m.role!=='inner').map(m=>m.geometry||[])).map(g=>[g.lon,g.lat]);
+      if(pts.length<3)continue;let h=hull(pts);if(e.tags&&/runway|taxiway|apron/.test(e.tags.aeroway||'')){const pad=.0004;h=hull(pts.flatMap(([x,y])=>[[x-pad,y-pad],[x+pad,y-pad],[x-pad,y+pad],[x+pad,y+pad]]))}
+      if(h.length>=3&&!inPoly(start,h))polys.push(h)}
+    AVOID={key,polys};return polys}catch(e){return AVOID.polys=[]}finally{clearTimeout(to)}}
 /* ---- boucles OpenRouteService (clé facultative) : choix du terrain, altitude incluse ---- */
 // « Rues » : le profil piéton adore les chemins, on mélange donc avec le profil vélo de route (goudron uniquement) et on pénalise tout ce qui n'est pas goudronné
 const ORS_T={bitume:[['cycling-road',null],['foot-walking',{quiet:.3}]],mixte:[['foot-walking',{green:.5,quiet:.5}]],nature:[['foot-hiking',{green:1,quiet:1}],['foot-walking',{green:1,quiet:1}]]};
 const terrScore=(c,target,terrain)=>loopScore(c,target)+(terrain==='bitume'?4*c.nat:terrain==='nature'?1.5*(1-c.nat):0);
 const ORS_TURN={0:'left',1:'right',2:'sharp left',3:'sharp right',4:'slight left',5:'slight right',9:'uturn'},NATSURF=new Set([2,8,9,10,11,12,15,16,17,18]);
-async function orsRoute(start,len,seed,terrain,pi=0){const L=ORS_T[terrain]||ORS_T.mixte,[prof,w]=L[pi%L.length];
+async function orsRoute(start,len,seed,terrain,pi=0,avoid=AVOID.polys){const L=ORS_T[terrain]||ORS_T.mixte,[prof,w]=L[pi%L.length];
   const body={coordinates:[[+start[1].toFixed(6),+start[0].toFixed(6)]],elevation:true,instructions:true,language:'fr',extra_info:['surface','waytype'],options:{round_trip:{length:Math.round(len),points:len<4000?4:5,seed}}};
   if(w)body.options.profile_params={weightings:w};
+  if(avoid&&avoid.length)body.options.avoid_polygons={type:'MultiPolygon',coordinates:avoid.map(h=>[[...h,h[0]].map(([x,y])=>[+x.toFixed(5),+y.toFixed(5)])])};
   const c=new AbortController(),to=setTimeout(()=>c.abort(),20000);let r;
   try{r=await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${prof}/geojson`,{method:'POST',headers:{Authorization:S.orsKey.trim(),'Content-Type':'application/json',Accept:'application/geo+json'},body:JSON.stringify(body),signal:c.signal})}finally{clearTimeout(to)}
   if(!r.ok){const e=new Error('ors '+r.status);e.status=r.status;throw e}
@@ -654,16 +670,17 @@ async function orsRoute(start,len,seed,terrain,pi=0){const L=ORS_T[terrain]||ORS
     for(let i=0;i<n;i++){const d=dist*i/(n-1||1);while(j<cq.length-1&&cq[j]<d)j++;xs.push(d);ys.push(Math.round(q[j][2]*10)/10)}
     let g=0;for(let i=1;i<ys.length;i++)if(ys[i]>ys[i-1])g+=ys[i]-ys[i-1];elev={xs,ys,gain:Math.round(g)}}
   const pts=q.map(p=>[p[0],p[1]]);
-  return{pts,dist,turns:turns.filter(t=>pts.some(p=>hav(p,t.p)<15)),overlap:overlapRatio(pts),elev,nat:nat/(cr[cr.length-1]||1),len,seed,pi}}
-async function orsLoop(start,target,terrain){
-  const first=await Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,P.seed*4+(i>>1)+1,terrain,i)));
+  return{pts,dist,turns:turns.filter(t=>pts.some(p=>hav(p,t.p)<15)),overlap:overlapRatio(pts),zone:zoneFrac(pts),elev,nat:nat/(cr[cr.length-1]||1),len,seed,pi}}
+async function orsLoop(start,target,terrain){await avoidZones(start,target/2+1500);
+  let first=await Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,P.seed*4+(i>>1)+1,terrain,i)));
+  if(AVOID.polys.length&&first.every(x=>x.status==='rejected'&&x.reason.status===400))first=await Promise.allSettled([0,1,2,3].map(i=>orsRoute(start,target*0.95,P.seed*4+(i>>1)+1,terrain,i,[])));
   const ok=first.filter(x=>x.status==='fulfilled').map(x=>x.value);if(!ok.length)throw first[0].reason;
   let best=ok.sort((a,b)=>terrScore(a,target,terrain)-terrScore(b,target,terrain))[0];
   for(let k=0;k<2;k++){if(Math.abs(best.dist-target)/target<0.05)break;busy(true,`Ajustement de la distance… (${k+2}/3)`);
     try{const c=await orsRoute(start,best.len*target/best.dist,best.seed,terrain,best.pi);if(terrScore(c,target,terrain)<terrScore(best,target,terrain))best=c}catch(e){if(e.status===429)break}}
   return best}
 async function genLoop(newSeed){if(P.busy||!P.start)return;if(newSeed)P.seed++;const km=+$('pKm').value,target=km*1000;
-  busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);let why='';
+  busy(true,`Recherche de la meilleure boucle de ${fmt1(km)} km…`);let why='';await avoidZones(P.start,target/2+1500);
   if((S.orsKey||'').trim()){try{const b=await orsLoop(P.start,target,S.terrain);const pc=Math.round(b.overlap*100),nt=Math.round(b.nat*100);
       busy(false,`Boucle de ${fmtK(b.dist)} km${S.terrain==='bitume'?(nt<=3?', tout sur route goudronnée':`, dont ${nt} % de chemins (pas mieux trouvé autour)`):nt>=5?`, ${nt} % sur chemins`:''}, ${pc<=3?'sans repasser au même endroit':pc+' % du trajet emprunté deux fois'}. Pas convaincue ? « Autre proposition ».`);
       $('bAgain').disabled=false;P.segs=[];setRoute({pts:b.pts,dist:b.dist,turns:b.turns,elev:b.elev});return}
