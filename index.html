@@ -790,7 +790,21 @@ function geoTurns(pts,cum,minA){ // virages déduits de la forme du tracé (trac
   const out=[];for(const t of c){const l=out[out.length-1];if(l&&cum[t.i]-cum[l.i]<30){if(Math.abs(t.d)>Math.abs(l.d))out[out.length-1]=t}else out.push(t)}
   return out.map(({i,d})=>{const A=Math.abs(d),side=d<0?'left':'right';const dir=A>=150?'uturn':A>=110?'sharp '+side:side;
     return{p:pts[i],i,d:dir,t:dir==='uturn'?'Fais demi-tour':`Tourne ${MOD[dir]}`}})}
+// sens d'un virage mesuré sur le tracé lui-même (20 m avant / 20 m après), en cherchant le point le plus marqué à ±15 m
+function turnAng(pts,cum,i,span=20){let best=null;
+  for(let c=i;c>0&&cum[i]-cum[c]<=15;c--)best=pick(c);for(let c=i+1;c<pts.length-1&&cum[c]-cum[i]<=15;c++)best=pick(c);return best;
+  function pick(c){let a=c,b=c;while(a>0&&cum[c]-cum[a]<span)a--;while(b<pts.length-1&&cum[b]-cum[c]<span)b++;if(cum[c]-cum[a]<6||cum[b]-cum[c]<6)return best;
+    const d=angD(brg(pts[a],pts[c]),brg(pts[c],pts[b]));return !best||Math.abs(d)>Math.abs(best.d)?{i:c,d}:best}}
+const dirOf=d=>{const A=Math.abs(d),side=d<0?'left':'right';return A<28?null:A>=150?'uturn':A>=110?'sharp '+side:A<50?'slight '+side:side};
+function fixTurns(pts,cum,turns){const out=[];
+  for(const t of turns){if(t.d==='round'){out.push(t);continue}const g=turnAng(pts,cum,t.i);if(!g)continue;const dir=dirOf(g.d);if(!dir)continue; // tout droit en réalité : pas d'annonce
+    const nm=(t.t.match(/ sur .*$/)||[''])[0];out.push({...t,i:g.i,p:pts[g.i],d:dir,t:dir==='uturn'?'Fais demi-tour':`Tourne ${MOD[dir]}${nm}`})}
+  // deux virages à moins de 20 m (traversée d'un terre-plein…) : une seule consigne, mesurée sur l'ensemble
+  const m=[];for(const t of out){const l=m[m.length-1];if(l&&l.d!=='round'&&t.d!=='round'&&cum[t.i]-cum[l.i]<20){const mid=Math.round((l.i+t.i)/2),g=turnAng(pts,cum,mid,35),dir=g&&dirOf(g.d);
+      if(dir)m[m.length-1]={...l,i:mid,p:pts[mid],d:dir,t:dir==='uturn'?'Fais demi-tour':`Tourne ${MOD[dir]}`};else m.pop();continue}m.push(t)}
+  return m}
 function prepRoute(r){const pts=r.pts,cum=cumul(pts);let k=0;let turns=(r.turns||[]).map(t=>{let bi=k,bd=Infinity;for(let i=k;i<Math.min(pts.length,k+400);i++){const d=hav(pts[i],t.p);if(d<bd){bd=d;bi=i}}k=bi;return{...t,i:bi}});
+  turns=fixTurns(pts,cum,turns.sort((a,b)=>a.i-b.i));
   const geo=geoTurns(pts,cum,turns.length?100:40).filter(g=>!turns.some(t=>Math.abs(cum[t.i]-cum[g.i])<40));turns=turns.concat(geo).sort((a,b)=>a.i-b.i);
   return{name:r.name,pts,cum,total:cum[cum.length-1],turns,ti:0,idx:0,at:0,off:0,isOff:false,offSaid:0,wrong:0,wrongSaid:0,done:false,near:false,annFar:-1,heading:null,prev:null}}
 const lc=t=>t.charAt(0).toLowerCase()+t.slice(1),spk=t=>lc(t.t).replace(/ sur .*$/,''); // le nom de rue reste à l'écran, pas dans la voix
@@ -822,7 +836,7 @@ function guide(pt){const g=R.route;if(!g)return;let bi=g.idx,bd=Infinity,bt=0;co
   while(g.ti<g.turns.length&&g.cum[g.turns[g.ti].i]<g.at-15)g.ti++;
   const nt=g.turns[g.ti];
   if(nt){const d=g.cum[nt.i]-g.at;
-    if(d<=160&&d>70&&g.annFar!==g.ti){say(`Dans ${Math.round(d/10)*10} mètres, ${spk(nt)}.`,true);g.annFar=g.ti}
+    if(d<=160&&d>70&&g.annFar!==g.ti){const nx=g.turns[g.ti+1],then=nx&&g.cum[nx.i]-g.cum[nt.i]<70?`, puis ${spk(nx)}`:'';say(`Dans ${Math.round(d/10)*10} mètres, ${spk(nt)}${then}.`,true);g.annFar=g.ti}
     else if(d<=25){const nx=g.turns[g.ti+1],then=nx&&g.cum[nx.i]-g.cum[nt.i]<70?`, puis ${spk(nx)}`:'';
       say(nt.d==='uturn'?`Fais demi-tour maintenant${then}.`:`Maintenant, ${spk(nt)}${then}.`,true);buzz(250);g.ti++}}
   const rem=g.total-g.at;
@@ -1403,14 +1417,14 @@ $('bCoachRun').onclick=()=>{if(!cur)return;coachFrom='detail';show('coach');if(S
 $('bCoachOpen').addEventListener('click',()=>coachFrom='prog');
 
 /* ---- version de l'appli et mise à jour ---- */
-const APPV='2.0 · 13 déc.';$('appVer').textContent='Foulée version '+APPV;
+const APPV='2.1 · 14 déc.';$('appVer').textContent='Foulée version '+APPV;
 async function checkUpdate(){if(R.state!=='idle'||location.protocol==='file:')return;try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);
   if(m&&m[1]!==APPV){$('appVer').textContent=`Foulée version ${APPV} · nouvelle version ${m[1]} disponible`;
     ask(`Nouvelle version de Foulée disponible (${m[1]}). Mettre à jour maintenant ?`,async()=>{try{await fetch(location.pathname,{cache:'reload'})}catch(e){}location.reload()},{yes:'Mettre à jour',no:'Plus tard'})}}catch(e){}}
 setTimeout(checkUpdate,3000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 
 // accès pour les scripts de test et de génération de la voix
-window.__F={say,STAGES,sessionOf,coachMsg,TIPS,CHEER,MOD,lc,kmWords,timeWords,paceWords,durWords,startWork,endWork,vPlan,vNorm,coachCtx,md,orsRoute,genLoop,P,avoidZones,zoneFrac,get S(){return S},get CH(){return CH}};
+window.__F={say,STAGES,sessionOf,coachMsg,TIPS,CHEER,MOD,lc,kmWords,timeWords,paceWords,durWords,startWork,endWork,vPlan,vNorm,coachCtx,md,orsRoute,genLoop,P,avoidZones,zoneFrac,prepRoute,get S(){return S},get CH(){return CH}};
 }
 </script>
 </body>
